@@ -73,8 +73,9 @@ theorem tail {t : Cpu} {e : BitVec 16}
     rw [show hi t.hl = t.h from (parts t.h t.l).1, show lo t.hl = t.l from (parts t.h t.l).2] at q
     exact q
   have p4 : ∃ a, t4 = { t with a := a, carry := e.ult t.hl, pc := t.pc + 6#16 } := by
-    refine ⟨_, ?_⟩
-    rw [← h4, p3, ← k]; simp only [exec, BitVec.add_assoc]; rfl
+    refine ⟨hi e - t.h - (BitVec.ofBool (borrows (lo e) t.l false)).zeroExtend 8, ?_⟩
+    rw [← h4, p3, ← k]
+    simp [exec, BitVec.add_assoc]
   obtain ⟨a, p4⟩ := p4
   have e5 : step t4 = exec t4 .retNc := step_of (by simp [p4, decode, c9])
   have all : run 5 t = exec t4 .retNc := by
