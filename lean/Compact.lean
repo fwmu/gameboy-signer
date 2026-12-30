@@ -162,9 +162,9 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   obtain ⟨low, high, from_, upto, end_, above, below⟩ := f
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨mp, msp, mhl, mr⟩ := m
-  have mp : pc = 0x1433#16 := mp
-  have msp : sp = s.sp := msp
-  have mhl : h ++ l = s.hl + 2 := mhl
+  replace mp : pc = 0x1433#16 := mp
+  replace msp : sp = s.sp := msp
+  replace mhl : h ++ l = s.hl + 2 := mhl
   simp only at bc
   subst mp
   have hy0 : s.ram (s.hl + 1) ≠ 0 := by intro z; rw [z] at hy; simp at hy
@@ -191,16 +191,16 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   · have q : s.hl + 2 = e := mhl.symm.trans q
     refine Ends.now ?_
     simpa [Reads, readLen, n0, hx, n1, hy0, hy, q] using r
-  have q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
+  replace q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨kpc, ksp, ka, khl, kb, kc, kr⟩ := k
-  have kpc : pc2 = 0x1437#16 := kpc
-  have ksp : sp2 = sp - 2 := ksp
-  have khl : h2 ++ l2 = s.hl + 3 := by
+  replace kpc : pc2 = 0x1437#16 := kpc
+  replace ksp : sp2 = sp - 2 := ksp
+  replace khl : h2 ++ l2 = s.hl + 3 := by
     have z : h2 ++ l2 = h ++ l + 1 := khl
     rw [z, mhl]; bv_decide
-  have ka : a2 = s.ram (s.hl + 2) := Eq.trans ka ((kp _ hs).trans here)
-  have kr : ∀ x : Word, (sp - 2).ule x → ram2 x = write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8) x := kr
+  replace ka : a2 = s.ram (s.hl + 2) := Eq.trans ka ((kp _ hs).trans here)
+  replace kr : ∀ x : Word, (sp - 2).ule x → ram2 x = write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8) x := kr
   subst kpc ksp
   have R1 : ∀ v : Cpu, v.ram = ram2 → v.read (sp - 2 + 1) = (b ++ c).extractLsb' 8 8 :=
     fun v z => read_hi abv' blw fun x hx => by rw [z]; exact kr x hx
@@ -224,9 +224,9 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     refine Ends.then (bad ?_) ?_
     · rfl
     intro v r
-    have z0 : s.ram (s.hl + 2) = 0 := by rw [← ka]; exact eq_of_beq z0
+    replace z0 : s.ram (s.hl + 2) = 0 := by rw [← ka]; exact eq_of_beq z0
     exact Ends.now (by simpa [Reads, readLen, n0, hx, n1, hy0, hy, q, z0] using r)
-  have z0 : s.ram (s.hl + 2) ≠ 0 := by rw [← ka]; exact fun z => by simp [z] at z0
+  replace z0 : s.ram (s.hl + 2) ≠ 0 := by rw [← ka]; exact fun z => by simp [z] at z0
   simp only [Bool.false_eq_true, if_false]
   at_ (.cpN 4#8)
   at_ (.jrIf .nc 5#8)
@@ -265,7 +265,7 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
-  have thl : h ++ l = s.hl + 2 := thl
+  replace thl : h ++ l = s.hl + 2 := thl
   simp only at tpc tsp ta bc
   subst tpc
   have back : sp + 2 = s.sp := by rw [tsp]; bv_decide
@@ -297,11 +297,11 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   · exact Ends.now (by simpa [Reads, readLen, q] using r)
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨kpc, ksp, ka, khl, -, -, kr⟩ := k
-  have kpc : pc = 0x1419#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
-  have ksp : sp = s.sp := ksp
-  have ka : a = s.ram s.hl := ka
-  have khl : h ++ l = s.hl + 1 := khl
-  have kr : ∀ x : Word, s.sp.ule x → ram x = s.ram x := kr
+  replace kpc : pc = 0x1419#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
+  replace ksp : sp = s.sp := ksp
+  replace ka : a = s.ram s.hl := ka
+  replace khl : h ++ l = s.hl + 1 := khl
+  replace kr : ∀ x : Word, s.sp.ule x → ram x = s.ram x := kr
   subst kpc ksp
   at_ (.ld .c .a)
   at_ (.ldN .b 0#8)
@@ -333,15 +333,15 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   have n1 : s.hl + 1 ≠ e := fun z => q (khl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨jpc, jsp, ja, jhl, jb, jc, jr⟩ := k
-  have jpc : pc2 = 0x1422#16 := jpc
-  have jsp : sp2 = s.sp := jsp
-  have ja : a2 = s.ram (s.hl + 1) := Eq.trans ja here
-  have jhl : h2 ++ l2 = s.hl + 2 := by
+  replace jpc : pc2 = 0x1422#16 := jpc
+  replace jsp : sp2 = s.sp := jsp
+  replace ja : a2 = s.ram (s.hl + 1) := Eq.trans ja here
+  replace jhl : h2 ++ l2 = s.hl + 2 := by
     have z : h2 ++ l2 = h ++ l + 1 := jhl
     rw [z, khl]; bv_decide
-  have jb : b2 = 0 := jb
-  have jc : c2 = a := jc
-  have jr : ∀ x : Word, s.sp.ule x → ram2 x = s.ram x := fun x hx => Eq.trans (jr x hx) (kr x hx)
+  replace jb : b2 = 0 := jb
+  replace jc : c2 = a := jc
+  replace jr : ∀ x : Word, s.sp.ule x → ram2 x = s.ram x := fun x hx => Eq.trans (jr x hx) (kr x hx)
   subst jpc jsp jb jc
   at_ (.or_ .a)
   at_ (.jrIf .z 0x1F#8)
