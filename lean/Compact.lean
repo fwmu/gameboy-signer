@@ -296,6 +296,14 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
   · simp only [Bool.not_true, Bool.false_eq_true, if_false]
     exact third f room ⟨rfl, back, thl, tk⟩ n0 n1 hx hy bc
 
+theorem join_odd (x y : Byte) (hx : x.msb = true) (h : (y &&& 0x7F#8).getLsbD 0 = true) :
+    ((y &&& 0x7F#8) >>> 1 ++ x : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
+  bv_decide
+
+theorem join_even (x y : Byte) (h : (y &&& 0x7F#8).getLsbD 0 = false) :
+    ((y &&& 0x7F#8) >>> 1 ++ (x &&& 0x7F) : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
+  bv_decide
+
 /-- **`compact` does what the rule says**, for every message, every place in it and every end. -/
 theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (p : s.pc = 0x1416#16) : Ends (Reads s e) s := by
   have ⟨low, high, from_, upto, end_, above, below⟩ := f
@@ -388,17 +396,13 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     · refine (read_hi above below fun x _ => rfl).trans ?_
       rw [(ends_with _ _).2]; exact ja
     · rw [← ka, ← ja]
-      show ((a2 &&& 0x7F#8) >>> 1 ++ c2 : BitVec (8 + 8)) = _
-      clear jr pk kr
-      bv_decide
+      exact join_odd _ _ xm c0
   simp only [Bool.false_eq_true, if_false]
   at_ (.res7 .c)
   refine second f room n0 n1 hx hy0 rfl rfl jhl (pk _ _ _ jr) ?_ ?_
   · refine (read_hi above below fun x _ => rfl).trans ?_
     rw [(ends_with _ _).2]; exact ja
   · rw [← ka, ← ja]
-    show ((a2 &&& 0x7F#8) >>> 1 ++ (c2 &&& 0x7F) : BitVec (8 + 8)) = _
-    clear jr pk kr
-    bv_decide
+    exact join_even _ _ c0
 
 #print axioms compact_reads

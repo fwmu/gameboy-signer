@@ -391,7 +391,7 @@ signpage:
   cp b
   jr nc, .look
   ld hl, TREADY
-  call puts
+  call ready
   ld a, 1
   jr .shown
 .missed:

@@ -2,3 +2,4 @@
 import subprocess
 
 subprocess.run(["node", "test/test_web.mjs"], check=True)
+subprocess.run(["node", "test/test_notme.mjs"], check=True)

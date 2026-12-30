@@ -819,7 +819,33 @@ overview:
   ld h, a
   jp address
 
+; Prints hl, if this key is one that the transaction wants a signature from. If not, it says so and leaves `signpage` no way to sign.
+ready:
+  push hl
+  ld a, [NSIGN]
+.key:
+  dec a
+  push af
+  call keyat
+  ld de, PUBKEY
+  call same32
+  jr nc, .yes
+  pop af
+  or a
+  jr nz, .key
+  pop hl
+  pop hl                    ; not back to the caller
+  ld hl, TNOTME
+  call puts
+  xor a
+  jp signpage.shown
+.yes:
+  pop af
+  pop hl
+  jp puts
+
 ; ---- words ----
+TNOTME: db 4, "It doesn't ask for", 10, "your signature.", 10, 1, "There's nothing to", 10, "sign here.", 0
 TYOU: db "YOUR KEY", 10, 0
 TTABLE: db 4, "Not in here, from an", "on-chain table: ", 1, "#", 0
 TUNKNOWN: db 4, "I can't read this", 10, "one. Don't sign it", 10, "unless you can.", 10, 10, 0
