@@ -61,7 +61,7 @@ def reg : BitVec 3 → Option Reg
   | 4 => some .h | 5 => some .l | 6 => none | 7 => some .a
 def pair : BitVec 2 → Pair
   | 0 => .bc | 1 => .de | 2 => .hl | 3 => .af
-def cond : BitVec 2 → Cond
+def condition : BitVec 2 → Cond
   | 0 => .nz | 1 => .z | 2 => .nc | 3 => .c
 
 /-- The instruction that starts with byte x, followed by y and w. `none` is one that the model doesn't have. -/
@@ -80,8 +80,8 @@ def decode (x y w : Byte) : Option Instr :=
   else if x == 0xE6 then some (.andN y)
   else if x == 0xF0 then some (.ldhA y)
   else if x == 0xFE then some (.cpN y)
-  else if x &&& 0xE7 == 0x20 then some (.jrIf (cond cc) y)
-  else if x &&& 0xE7 == 0xC0 then some (.retIf (cond cc))
+  else if x &&& 0xE7 == 0x20 then some (.jrIf (condition cc) y)
+  else if x &&& 0xE7 == 0xC0 then some (.retIf (condition cc))
   else if x &&& 0xCF == 0xC5 then some (.push (pair pp))
   else if x &&& 0xCF == 0xC1 then some (.pop (pair pp))
   else if x &&& 0xC7 == 0x06 then (reg mid).map (.ldN · y)
@@ -202,13 +202,15 @@ theorem Ends.next {P : Cpu → Prop} {s : Cpu} (h : Ends P (step s)) : Ends P s 
 theorem Ends.step {P : Cpu → Prop} {s : Cpu} (i : Instr) (f : fetch s.pc = some i)
     (h : Ends P (exec { s with pc := s.pc + size i } i)) : Ends P s := by
   apply Ends.next
-  simp only [_root_.step, f]
+  have e : _root_.step s = exec { s with pc := s.pc + size i } i := by unfold _root_.step; rw [f]
+  rw [e]
   exact h
 theorem run_add (n m : Nat) (s : Cpu) : run (n + m) s = run m (run n s) := by
   induction n generalizing s with
   | zero => simp [run]
-  | succ n ih => rw [Nat.succ_add]; exact ih _
+  | succ n ih =>
+    rw [Nat.succ_add]
+    show run (n + m) (_root_.step s) = run m (run n (_root_.step s))
+    exact ih _
 theorem Ends.then {P Q : Cpu → Prop} {s : Cpu} (h : Ends Q s) (k : ∀ t, Q t → Ends P t) : Ends P s :=
-  let ⟨n, q⟩ := h
-  let ⟨m, p⟩ := k _ q
-  ⟨n + m, by rw [run_add]; exact p⟩
+  Exists.elim h fun n q => Exists.elim (k _ q) fun m p => ⟨n + m, (run_add n m s).symm ▸ p⟩
