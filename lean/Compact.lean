@@ -190,14 +190,16 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   rcases k with ⟨q, r⟩ | ⟨q, k⟩
   · have q : s.hl + 2 = e := mhl.symm.trans q
     refine Ends.now ?_
-    simpa [Reads, readLen, n0, hx, n1, hy0, hy, q] using r
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   replace q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨kpc, ksp, ka, khl, kb, kc, kr⟩ := k
   replace kpc : pc2 = 0x1437#16 := kpc
   replace ksp : sp2 = sp - 2 := ksp
   replace khl : h2 ++ l2 = s.hl + 3 := by
-    have z : h2 ++ l2 = h ++ l + 1 := khl
+    have z : (h2 ++ l2 : Word) = (h ++ l : Word) + 1 := khl
     rw [z, mhl]; bv_decide
   replace ka : a2 = s.ram (s.hl + 2) := Eq.trans ka ((kp _ hs).trans here)
   replace kr : ∀ x : Word, (sp - 2).ule x → ram2 x = write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8) x := kr
@@ -217,7 +219,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   rw [R1 _ rfl, R2 _ rfl]
   at_ (.or_ .a)
   at_ (.jrIf .z 9#8)
-  simp only [or_self_zero]
+  simp only [BitVec.or_self]
   cases z0 : (a2 == 0)
   case true =>
     simp only [if_true]
@@ -225,7 +227,10 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     · rfl
     intro v r
     replace z0 : s.ram (s.hl + 2) = 0 := by rw [← ka]; exact eq_of_beq z0
-    exact Ends.now (by simpa [Reads, readLen, n0, hx, n1, hy0, hy, q, z0] using r)
+    refine Ends.now ?_
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   replace z0 : s.ram (s.hl + 2) ≠ 0 := by rw [← ka]; exact fun z => by simp [z] at z0
   simp only [Bool.false_eq_true, if_false]
   at_ (.cpN 4#8)
@@ -239,7 +244,10 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     · rfl
     intro v r
     have z4 : 4#8 ≤ s.ram (s.hl + 2) := by rw [← ka]; bv_decide
-    exact Ends.now (by simpa [Reads, readLen, n0, hx, n1, hy0, hy, q, z0, z4] using r)
+    refine Ends.now ?_
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
   have z4' : ¬ 4#8 ≤ s.ram (s.hl + 2) := by rw [← ka]; bv_decide
   at_ .rrca
@@ -250,7 +258,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   refine Ends.now ?_
   have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7
       ||| (s.ram (s.hl + 2)).zeroExtend 16 <<< 14) (s.hl + 3) := by
-    simp [readLen, n0, hx, n1, hy0, hy, q, z0, z4']
+    simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4', if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
   simp only [Reads, rule]
   refine ⟨top_kept all back above below, ?_, ?_, khl, all⟩
   · rw [back]
@@ -270,7 +278,7 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
   subst tpc
   have back : sp + 2 = s.sp := by rw [tsp]; bv_decide
   have T : ∀ v : Cpu, v.ram = ram → v.read (sp + 1) = s.ram (s.hl + 1) := fun v z => by
-    rw [← ta]; simp only [Cpu.read, z]
+    cases v; cases z; exact ta
   at_ (.pop .af)
   rw [T _ rfl]
   at_ (.bit7 .a)
@@ -279,7 +287,7 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
   · simp only [Bool.not_false, if_true]
     refine Ends.now ?_
     have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1)).zeroExtend 16 <<< 7) (s.hl + 2) := by
-      simp [readLen, n0, hx, n1, hy0, hy]
+      simp only [readLen, n0, hx, n1, hy0, hy, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     refine ⟨top_kept tk back f.above f.below, by rw [back], ?_, thl, tk⟩
     rw [bc]
@@ -294,7 +302,10 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   refine Ends.then (call_getb f (by rw [p]; simp only [fetchedC])) ?_
   intro t k
   rcases k with ⟨q, r⟩ | ⟨n0, k⟩
-  · exact Ends.now (by simpa [Reads, readLen, q] using r)
+  · refine Ends.now ?_
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨kpc, ksp, ka, khl, -, -, kr⟩ := k
   replace kpc : pc = 0x1419#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
@@ -311,7 +322,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   · simp only [Bool.not_false, if_true]
     have hx : (s.ram s.hl).msb = false := by rw [← ka]; exact xm
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl).zeroExtend 16) (s.hl + 1) := by simp [readLen, n0, hx]
+    have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl).zeroExtend 16) (s.hl + 1) := by simp only [readLen, n0, hx, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     refine ⟨top_kept kr rfl above below, rfl, ?_, khl, kr⟩
     rw [← ka]
@@ -329,7 +340,10 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   intro u k
   rcases k with ⟨q, r⟩ | ⟨q, k⟩
   · have q : s.hl + 1 = e := khl.symm.trans q
-    exact Ends.now (by simpa [Reads, readLen, n0, hx, q] using r)
+    refine Ends.now ?_
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   have n1 : s.hl + 1 ≠ e := fun z => q (khl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨jpc, jsp, ja, jhl, jb, jc, jr⟩ := k
@@ -337,7 +351,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   replace jsp : sp2 = s.sp := jsp
   replace ja : a2 = s.ram (s.hl + 1) := Eq.trans ja here
   replace jhl : h2 ++ l2 = s.hl + 2 := by
-    have z : h2 ++ l2 = h ++ l + 1 := jhl
+    have z : (h2 ++ l2 : Word) = (h ++ l : Word) + 1 := jhl
     rw [z, khl]; bv_decide
   replace jb : b2 = 0 := jb
   replace jc : c2 = a := jc
@@ -345,7 +359,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   subst jpc jsp jb jc
   at_ (.or_ .a)
   at_ (.jrIf .z 0x1F#8)
-  simp only [or_self_zero]
+  simp only [BitVec.or_self]
   cases y0 : (a2 == 0)
   case true =>
     simp only [if_true]
@@ -353,7 +367,10 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     · rfl
     intro v r
     have y0 : s.ram (s.hl + 1) = 0 := by rw [← ja]; exact eq_of_beq y0
-    exact Ends.now (by simpa [Reads, readLen, n0, hx, n1, y0] using r)
+    refine Ends.now ?_
+    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, y0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    simp only [Reads, rule]
+    exact r
   have hy0 : s.ram (s.hl + 1) ≠ 0 := by rw [← ja]; exact fun z => by simp [z] at y0
   simp only [Bool.false_eq_true, if_false]
   at_ (.push .af)
