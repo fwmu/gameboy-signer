@@ -42,8 +42,9 @@ def source():
     for i, (name, m) in enumerate(all_):
         out.append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
     out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(PUBLIC) + "\nSEED:\n" + row(SEED))
-    # A slot for a transaction of your own: 18 bytes for its name, then its length and the message. The web page fills it in.
-    out.append(tables.source() + '\norg $6800\nOWN: db "Your own (empty)", 0, 0\ndw 0\nds 1167')
+    # A slot for a transaction of your own: 18 bytes for its name, then its length and the message. The web page fills it in,
+    # and FIRST is the line of the menu to start on.
+    out.append(tables.source() + '\norg $67FF\nFIRST: db 0\nOWN: db "Your own (empty)", 0, 0\ndw 0\nds 1167')
     out.append((root / "src" / "reader.asm").read_text())   # what Lean wrote: see lean/Reader.lean
     return "\n".join(out)
 
@@ -72,6 +73,6 @@ if __name__ == "__main__":
     (root / "build").mkdir(exist_ok=True)
     (root / "build/signer.gb").write_bytes(rom)
     # Where the web page finds things in the file and in memory
-    places = {k.lower(): names[k] for k in ("SEED", "PUBKEY", "OWN", "SIG", "MLEN", "MSG", "SHADOW")}
+    places = {k.lower(): names[k] for k in ("SEED", "PUBKEY", "OWN", "FIRST", "SIG", "MLEN", "MSG", "SHADOW")}
     (root / "build/signer.json").write_text(json.dumps(places) + "\n")
     print(f"build/signer.gb: {used:,} of {len(rom):,} bytes used")

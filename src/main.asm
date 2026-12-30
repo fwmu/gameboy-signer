@@ -133,6 +133,8 @@ main:
   call fill
   ld a, $91
   ldh [$40], a
+  ld a, [FIRST]
+  ld [CHOICE], a
 
 ; ---- pick a transaction ----
 menu:
@@ -498,14 +500,17 @@ plainsend:
 
 quick:
   call plain
+  call gap
   ld hl, TSEND1
   call puts
   ld de, 4
   call sol
+  call gap
   ld hl, TTO1
   call puts
   ld a, 1
   call account
+  call gap
   ld hl, TQUICK
   call puts
   ld hl, TBARS
@@ -692,9 +697,9 @@ press:
 
 TBAR: db "Pocket Signer", 0
 TBARS: db "Sign", 0
-TSEND1: db 10, 3, "You send", 10, 10, 1, 0
-TTO1: db 10, 3, "To", 10, 1, 0
-TQUICK: db 10, 10, 2 + 1, "Press START to sign", 0
+TSEND1: db 10, 3, "You send", 10, 1, 0
+TTO1: db 3, "To", 10, 1, 0
+TQUICK: db 3, "Press START to sign", 0
 TQKEYS: db ">: details   B: stop", 0
 TWHOLE: db "The whole thing", 0
 TMENU: db 10, 6, "Pick a transaction", 10, 0
