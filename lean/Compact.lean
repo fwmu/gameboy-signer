@@ -41,10 +41,10 @@ theorem top_pushed (s : Cpu) (v : Word) (above : (0xC100#16).ult s.sp) (below : 
   rw [write_other _ _ _ _ c3, write_here _ _ _ c1, write_here _ _ _ c2]
   bv_decide
 
-/-- t.ram is s.ram, but for the few bytes below the stack, which nothing reads again. -/
-def Keeps (s t : Cpu) : Prop := ∀ x : Word, s.sp.ule x → t.ram x = s.ram x
+/-- t.ram is s.ram, but for the n bytes below the stack, which nothing reads again. What the reader notes down lies below those. -/
+def Keeps (n : Word) (s t : Cpu) : Prop := ∀ x : Word, (s.sp.ule x || x.ult (s.sp - n)) = true → t.ram x = s.ram x
 
-theorem pushed_keeps (s : Cpu) (v : Word) (above : (0xC100#16).ult s.sp) : Keeps s (s.pushed v) := by
+theorem pushed_keeps (s : Cpu) (v : Word) (above : (0xC100#16).ult s.sp) : Keeps 2 s (s.pushed v) := by
   intro x hx
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   simp only at above hx
@@ -62,7 +62,7 @@ structure Next (s t : Cpu) (to : Word) : Prop where
   b : t.b = s.b
   c : t.c = s.c
   d : t.d = s.d
-  ram : Keeps s t
+  ram : Keeps 2 s t
 
 theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (.call 0x340C#16)) :
     Ends (fun t => (s.hl = e ∧ Refuses 1 t) ∨ (s.hl ≠ e ∧ Next s t (s.pc + 3))) s := by
@@ -70,7 +70,7 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
   refine Ends.step _ at_ ?_
   generalize u1 : exec { s with pc := s.pc + size (.call 0x340C#16) } (.call 0x340C#16) = u
   have hu : u = { Cpu.pushed { s with pc := s.pc + 3 } (s.pc + 3) with pc := 0x340C#16 } := u1.symm
-  have uk : Keeps s u := by
+  have uk : Keeps 2 s u := by
     rw [hu]; exact pushed_keeps { s with pc := s.pc + 3 } (s.pc + 3) above
   have ut : u.top = s.pc + 3 := by
     rw [hu]; exact top_pushed { s with pc := s.pc + 3 } (s.pc + 3) above below
@@ -126,7 +126,7 @@ theorem read_lo {s : Cpu} {r : Word → Byte} {sp : Word} {u v : Byte} (above : 
   simp only [Cpu.read, c2, Bool.false_eq_true, if_false]
   rw [h _ (by bv_decide), write_here _ _ _ c2]
 
-theorem top_kept {s t : Cpu} (k : Keeps s t) (h : t.sp = s.sp) (above : (0xC100#16).ult s.sp) (below : s.sp.ule 0xD000#16) :
+theorem top_kept {n : Word} {s t : Cpu} (k : Keeps n s t) (h : t.sp = s.sp) (above : (0xC100#16).ult s.sp) (below : s.sp.ule 0xD000#16) :
     t.top = s.top := by
   have c1 : (s.sp + 1).ult 0x8000#16 = false := by generalize s.sp = x at *; bv_decide
   have c2 : s.sp.ult 0x8000#16 = false := by generalize s.sp = x at *; bv_decide
@@ -137,7 +137,7 @@ theorem top_kept {s t : Cpu} (k : Keeps s t) (h : t.sp = s.sp) (above : (0xC100#
 def Reads (s : Cpu) (e : Word) (t : Cpu) : Prop :=
   match readLen s.ram s.hl e with
   | .no why => Refuses why t
-  | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps s t ∧ t.d = s.d
+  | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps 4 s t ∧ t.d = s.d
 
 theorem bad {s : Cpu} (p : s.pc = 0x3458#16) : Ends (Refuses 2) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
@@ -155,7 +155,7 @@ structure Mid (s t : Cpu) (at_ hl : Word) : Prop where
   pc : t.pc = at_
   sp : t.sp = s.sp
   hl : t.hl = hl
-  ram : Keeps s t
+  ram : Keeps 4 s t
   d : t.d = s.d
 
 theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (m : Mid s t 0x3447#16 (s.hl + 2)) (n0 : s.hl ≠ e)
@@ -175,10 +175,10 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   have abv : (0xC110#16).ult sp := by rw [msp]; exact room
   have blw : sp.ule 0xD000#16 := by rw [msp]; exact below
   have abv' : (0xC100#16).ult sp := by bv_decide
-  have kp : ∀ x : Word, sp.ule x → (write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8)) x = s.ram x :=
-    fun x hx => (pushed_keeps ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, 0, ram⟩ (b ++ c) abv' x hx).trans (mr x (by rw [← msp]; exact hx))
+  have kp : ∀ x : Word, (sp.ule x || x.ult (sp - 4)) = true → (write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8)) x = s.ram x :=
+    fun x hx => (pushed_keeps ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, 0, ram⟩ (b ++ c) abv' x (show (sp.ule x || x.ult (sp - 2)) = true by bv_decide)).trans (mr x (by rw [← msp]; exact hx))
   have here : s.ram (h ++ l) = s.ram (s.hl + 2) := by rw [mhl]
-  have hs : sp.ule (h ++ l) := by rw [mhl]; bv_decide
+  have hs : (sp.ule (h ++ l) || (h ++ l).ult (sp - 4)) = true := by rw [mhl]; bv_decide
   at_ (.push .bc)
   refine Ends.then (call_getb (e := e) ⟨(kp _ (by bv_decide)).trans low, (kp _ (by bv_decide)).trans high, ?_, ?_, end_, ?_, ?_⟩ ?_) ?_
   · show (0xD000#16).ule (h ++ l)
@@ -207,13 +207,13 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     have z : (h2 ++ l2 : Word) = (h ++ l : Word) + 1 := khl
     rw [z, mhl]; bv_decide
   replace ka : a2 = s.ram (s.hl + 2) := Eq.trans ka ((kp _ hs).trans here)
-  replace kr : ∀ x : Word, (sp - 2).ule x → ram2 x = write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8) x := kr
+  replace kr : ∀ x : Word, ((sp - 2).ule x || x.ult (sp - 2 - 2)) = true → ram2 x = write (write ram (sp - 1) ((b ++ c).extractLsb' 8 8)) (sp - 2) ((b ++ c).extractLsb' 0 8) x := kr
   subst kpc ksp
   have R1 : ∀ v : Cpu, v.ram = ram2 → v.read (sp - 2 + 1) = (b ++ c).extractLsb' 8 8 :=
-    fun v z => read_hi abv' blw fun x hx => by rw [z]; exact kr x hx
+    fun v z => read_hi abv' blw fun x hx => by rw [z]; exact kr x (by bv_decide)
   have R2 : ∀ v : Cpu, v.ram = ram2 → v.read (sp - 2) = (b ++ c).extractLsb' 0 8 :=
-    fun v z => read_lo abv' blw fun x hx => by rw [z]; exact kr x hx
-  have all : ∀ x : Word, s.sp.ule x → ram2 x = s.ram x := by
+    fun v z => read_lo abv' blw fun x hx => by rw [z]; exact kr x (by bv_decide)
+  have all : ∀ x : Word, (s.sp.ule x || x.ult (s.sp - 4)) = true → ram2 x = s.ram x := by
     intro x hx
     rw [← msp] at hx
     exact (kr x (by bv_decide)).trans (kp x hx)
@@ -265,7 +265,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
       ||| (s.ram (s.hl + 2)).zeroExtend 16 <<< 14) (s.hl + 3) := by
     simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4', if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
   simp only [Reads, rule]
-  refine ⟨top_kept all back above below, ?_, ?_, khl, all, kd⟩
+  refine ⟨top_kept (n := 4) all back above below, ?_, ?_, khl, all, kd⟩
   · rw [back]
   · rw [← bc, ← ka]
     clear all kr kp R1 R2 mr ka
@@ -274,7 +274,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
 /-- From the `pop af` in the middle on: a second byte y was read, and bc holds the 14 bits so far. -/
 theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (n0 : s.hl ≠ e) (n1 : s.hl + 1 ≠ e)
     (hx : (s.ram s.hl).msb = true) (hy0 : s.ram (s.hl + 1) ≠ 0) (tpc : t.pc = 0x3443#16) (tsp : t.sp = s.sp - 2)
-    (thl : t.hl = s.hl + 2) (tk : Keeps s t) (td : t.d = s.d) (ta : t.read (t.sp + 1) = s.ram (s.hl + 1))
+    (thl : t.hl = s.hl + 2) (tk : Keeps 4 s t) (td : t.d = s.d) (ta : t.read (t.sp + 1) = s.ram (s.hl + 1))
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
@@ -327,7 +327,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   replace ksp : sp = s.sp := ksp
   replace ka : a = s.ram s.hl := ka
   replace khl : h ++ l = s.hl + 1 := khl
-  replace kr : ∀ x : Word, s.sp.ule x → ram x = s.ram x := kr
+  replace kr : ∀ x : Word, (s.sp.ule x || x.ult (s.sp - 2)) = true → ram x = s.ram x := kr
   subst kpc ksp
   at_ (.ld .c .a)
   at_ (.ldN .b 0#8)
@@ -339,7 +339,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     refine Ends.now ?_
     have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl).zeroExtend 16) (s.hl + 1) := by simp only [readLen, n0, hx, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
-    refine ⟨top_kept kr rfl above below, by trivial, ?_, khl, kr, kd⟩
+    refine ⟨top_kept (n := 2) kr rfl above below, by trivial, ?_, khl, fun x hx => kr x (by bv_decide), kd⟩
     rw [← ka]
     clear kr
     bv_decide
@@ -371,7 +371,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     rw [z, khl]; bv_decide
   replace jb : b2 = 0 := jb
   replace jc : c2 = a := jc
-  replace jr : ∀ x : Word, s.sp.ule x → ram2 x = s.ram x := fun x hx => Eq.trans (jr x hx) (kr x hx)
+  replace jr : ∀ x : Word, (s.sp.ule x || x.ult (s.sp - 2)) = true → ram2 x = s.ram x := fun x hx => Eq.trans (jr x hx) (kr x hx)
   subst jpc jsp jb jc
   at_ (.or_ .a)
   at_ (.jrIf .z 0x1F#8)
@@ -390,9 +390,10 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   have hy0 : s.ram (s.hl + 1) ≠ 0 := by rw [← ja]; exact fun z => by simp [z] at y0
   simp only [Bool.false_eq_true, if_false]
   at_ (.push .af)
-  have pk : ∀ (r : Word → Byte) (hi lo : Byte), (∀ x : Word, s.sp.ule x → r x = s.ram x) → ∀ x : Word, s.sp.ule x →
+  have pk : ∀ (r : Word → Byte) (hi lo : Byte), (∀ x : Word, (s.sp.ule x || x.ult (s.sp - 2)) = true → r x = s.ram x) →
+      ∀ x : Word, (s.sp.ule x || x.ult (s.sp - 4)) = true →
       write (write r (s.sp - 1) hi) (s.sp - 2) lo x = s.ram x := fun r hi lo hr x hx => by
-    rw [write_other _ _ _ _ (by bv_decide), write_other _ _ _ _ (by bv_decide)]; exact hr x hx
+    rw [write_other _ _ _ _ (by bv_decide), write_other _ _ _ _ (by bv_decide)]; exact hr x (by bv_decide)
   at_ (.andN 0x7F#8)
   at_ (.srl .a)
   at_ (.ld .b .a)
