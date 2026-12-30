@@ -11,7 +11,7 @@ def skipBytes : List (BitVec 8) := skip.flatMap encode
 def Loaded (mem : BitVec 16 → BitVec 8) (p : BitVec 16) : Prop :=
   ∀ i : Fin 10, mem (p + BitVec.ofNat 16 i) = skipBytes[i]!
 
-theorem compare (x e : BitVec 16) : borrows (hi e) (hi x) (borrows (lo e) (lo x) false) = e.ult x := by
+theorem compares (x e : BitVec 16) : borrows (hi e) (hi x) (borrows (lo e) (lo x) false) = e.ult x := by
   unfold borrows hi lo
   bv_decide
 
@@ -69,7 +69,7 @@ theorem tail {t : Cpu} {e : BitVec 16}
   have e4 : step t3 = exec t3 .sbcH := step_of (by simp [p3, decode, c8])
   generalize h4 : exec t3 .sbcH = t4 at e4
   have k : borrows (hi e) t.h (borrows (lo e) t.l false) = e.ult t.hl := by
-    have q := compare t.hl e
+    have q := compares t.hl e
     rw [show hi t.hl = t.h from (parts t.h t.l).1, show lo t.hl = t.l from (parts t.h t.l).2] at q
     exact q
   have p4 : ∃ a, t4 = { t with a := a, carry := e.ult t.hl, pc := t.pc + 6#16 } := by
@@ -87,14 +87,13 @@ theorem five {s : Cpu} {e : BitVec 16} (r : Ready s e) (n : carries s.hl s.bc = 
     (run 7 s).pc = (if e.ult (s.hl + s.bc) then s.pc + 10#16 else s.back)
       ∧ (run 7 s).sp = (if e.ult (s.hl + s.bc) then s.sp else s.sp + 2#16)
       ∧ (run 7 s).hl = s.hl + s.bc ∧ (run 7 s).b = s.b ∧ (run 7 s).c = s.c ∧ (run 7 s).mem = s.mem := by
-  have c3 := r.code 3
-  have c4 := r.code 4
-  have c5 := r.code 5
-  have c6 := r.code 6
-  have c7 := r.code 7
-  have c8 := r.code 8
-  have c9 := r.code 9
-  simp [skipBytes, skip, encode] at c3 c4 c5 c6 c7 c8 c9
+  have c3 : s.mem (s.pc + 3#16) = 0xF0#8 := r.code 3
+  have c4 : s.mem (s.pc + 4#16) = 0x80#8 := r.code 4
+  have c5 : s.mem (s.pc + 5#16) = 0x95#8 := r.code 5
+  have c6 : s.mem (s.pc + 6#16) = 0xF0#8 := r.code 6
+  have c7 : s.mem (s.pc + 7#16) = 0x81#8 := r.code 7
+  have c8 : s.mem (s.pc + 8#16) = 0x9C#8 := r.code 8
+  have c9 : s.mem (s.pc + 9#16) = 0xD0#8 := r.code 9
   have t : run 7 s = run 5 (run 2 s) := rfl
   have q := two r
   generalize run 2 s = u at t q
