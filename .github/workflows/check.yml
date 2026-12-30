@@ -13,6 +13,7 @@ jobs:
           - test/test_text.py
           - test/test_parse.py 40000 $RANDOM
           - test/test_sign.py 60 $RANDOM
+          - test/web.py
           - test/test_pyboy.py   # an emulator that isn't ours
     steps:
       - uses: actions/checkout@v4

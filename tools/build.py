@@ -37,11 +37,12 @@ def source():
     out.append("KNOWNAME: dw " + ", ".join(f"KN{i}" for i in range(len(KNOWN))))
     out += [f'KN{i}: db "{n}", 0' for i, (_, n) in enumerate(KNOWN)]
     all_ = demos()
-    out.append(f"NDEMOS = {len(all_)}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))))
+    out.append(f"NDEMOS = {len(all_) + 1}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))) + ", OWN, OWN + 18")
     for i, (name, m) in enumerate(all_):
         out.append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
     out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(PUBLIC) + "\nSEED:\n" + row(SEED))
-    out.append(tables.source())
+    # A slot for a transaction of your own: 18 bytes for its name, then its length and the message. The web page fills it in.
+    out.append(tables.source() + '\norg $6800\nOWN: db "Your own (empty)", 0, 0\ndw 0\nds 1167')
     return "\n".join(out)
 
 

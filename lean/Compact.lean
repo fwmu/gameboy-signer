@@ -324,7 +324,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     refine Ends.now ?_
     have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl).zeroExtend 16) (s.hl + 1) := by simp only [readLen, n0, hx, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
-    refine ⟨top_kept kr rfl above below, rfl, ?_, khl, kr⟩
+    refine ⟨top_kept kr rfl above below, by trivial, ?_, khl, kr⟩
     rw [← ka]
     clear kr
     bv_decide
@@ -388,7 +388,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     · refine (read_hi above below fun x _ => rfl).trans ?_
       rw [(ends_with _ _).2]; exact ja
     · rw [← ka, ← ja]
-      show (a2 &&& 0x7F#8) >>> 1 ++ c2 = _
+      show ((a2 &&& 0x7F#8) >>> 1 ++ c2 : BitVec (8 + 8)) = _
       clear jr pk kr
       bv_decide
   simp only [Bool.false_eq_true, if_false]
@@ -397,7 +397,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   · refine (read_hi above below fun x _ => rfl).trans ?_
     rw [(ends_with _ _).2]; exact ja
   · rw [← ka, ← ja]
-    show (a2 &&& 0x7F#8) >>> 1 ++ (c2 &&& 0x7F) = _
+    show ((a2 &&& 0x7F#8) >>> 1 ++ (c2 &&& 0x7F) : BitVec (8 + 8)) = _
     clear jr pk kr
     bv_decide
 
