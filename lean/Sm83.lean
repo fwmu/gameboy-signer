@@ -326,28 +326,20 @@ def step (s : Cpu) : Cpu :=
   | some i => exec { s with pc := s.pc + size i } i
   | none => s
 
-def run : Nat → Cpu → Cpu
-  | 0, s => s
-  | n + 1, s => run n (step s)
+/-- From s, the CPU gets to a state where P holds: either it holds now, or it gets there from the state after the next instruction. -/
+inductive Ends (P : Cpu → Prop) : Cpu → Prop
+  | now {s : Cpu} (h : P s) : Ends P s
+  | next {s : Cpu} (h : Ends P (step s)) : Ends P s
 
-/-- From s, the CPU gets to a state where P holds. -/
-def Ends (P : Cpu → Prop) (s : Cpu) : Prop := ∃ n, P (run n s)
+theorem step_eq {s : Cpu} {i : Instr} (f : fetch s.pc = some i) : step s = exec { s with pc := s.pc + size i } i := by
+  unfold step
+  rw [f]
 
-theorem Ends.now {P : Cpu → Prop} {s : Cpu} (h : P s) : Ends P s := ⟨0, h⟩
-theorem Ends.next {P : Cpu → Prop} {s : Cpu} (h : Ends P (step s)) : Ends P s :=
-  let ⟨n, h⟩ := h; ⟨n + 1, h⟩
 theorem Ends.step {P : Cpu → Prop} {s : Cpu} (i : Instr) (f : fetch s.pc = some i)
-    (h : Ends P (exec { s with pc := s.pc + size i } i)) : Ends P s := by
-  apply Ends.next
-  have e : _root_.step s = exec { s with pc := s.pc + size i } i := by unfold _root_.step; rw [f]
-  rw [e]
-  exact h
-theorem run_add (n m : Nat) (s : Cpu) : run (n + m) s = run m (run n s) := by
-  induction n generalizing s with
-  | zero => simp [run]
-  | succ n ih =>
-    rw [Nat.succ_add]
-    show run (n + m) (_root_.step s) = run m (run n (_root_.step s))
-    exact ih _
-theorem Ends.then {P Q : Cpu → Prop} {s : Cpu} (h : Ends Q s) (k : ∀ t, Q t → Ends P t) : Ends P s :=
-  Exists.elim h fun n q => Exists.elim (k _ q) fun m p => ⟨n + m, (run_add n m s).symm ▸ p⟩
+    (h : Ends P (exec { s with pc := s.pc + size i } i)) : Ends P s :=
+  Ends.next (by rw [step_eq f]; exact h)
+
+theorem Ends.then {P Q : Cpu → Prop} {s : Cpu} (h : Ends Q s) (k : ∀ t, Q t → Ends P t) : Ends P s := by
+  induction h with
+  | now q => exact k _ q
+  | next _ ih => exact .next ih

@@ -253,6 +253,9 @@ read:
   jp menu
 .good:
   call names
+  call plainsend
+  jp z, quick
+review:
   ld hl, SEEN
   ld bc, 66
   ld d, 0
@@ -416,6 +419,8 @@ signpage:
   ld a, [MORE]
   or a
   jr z, .jump
+  bit 7, b
+  jp nz, signnow
   ldh a, [HELD]
   and $30
   cp $30
@@ -431,6 +436,90 @@ signpage:
   ld a, [NIX]
   ld [PAGE], a
   jp newpage
+
+; ---- a plain send, on one screen ----
+; z if the message only sends SOL from this key: legacy, one signer, one step, the System program's Transfer with its two accounts,
+; and no other account. Then the amount and the receiver are all there is to know.
+plainsend:
+  ld a, [VERSION]
+  or a
+  ret nz
+  ld a, [NIX]
+  cp 1
+  ret nz
+  ld a, [NSIGN]
+  cp 1
+  ret nz
+  ld a, [NKEYS]
+  cp 3
+  ret nz
+  xor a
+  call open
+  ld a, [PROG]
+  cp 2                      ; neither of the two below
+  ret nz
+  call keyat
+  call known
+  cp 1
+  ret nz
+  ld bc, $020c
+  call shape
+  ret nz
+  ld a, [ACCN]
+  cp 2
+  ret nz
+  ld a, [ACCN + 1]
+  or a
+  ret nz
+  call data
+  ld a, [hl+]
+  cp 2
+  ret nz
+  ld a, [hl+]
+  or [hl]
+  inc hl
+  or [hl]
+  ret nz
+  xor a
+  call accn
+  or a
+  ret nz
+  ld a, 1
+  call accn
+  cp 1
+  ret nz
+  xor a
+  call keyat
+  ld de, PUBKEY
+  call same32
+  ld a, 0
+  adc a, 0                  ; z only without carry
+  ret
+
+quick:
+  call plain
+  ld hl, TSEND1
+  call puts
+  ld de, 4
+  call sol
+  ld hl, TTO1
+  call puts
+  ld a, 1
+  call account
+  ld hl, TQUICK
+  call puts
+  ld hl, TBARS
+  ld de, TQKEYS
+  call frame
+.keys:
+  call press
+  bit 7, a
+  jp nz, signnow
+  bit 5, a
+  jp nz, menu
+  bit 0, a
+  jp nz, review
+  jr .keys
 
 ; ---- the screen ----
 ; An empty page with no title yet
@@ -603,6 +692,10 @@ press:
 
 TBAR: db "Pocket Signer", 0
 TBARS: db "Sign", 0
+TSEND1: db 10, 3, "You send", 10, 10, 1, 0
+TTO1: db 10, 3, "To", 10, 1, 0
+TQUICK: db 10, 10, 2 + 1, "Press START to sign", 0
+TQKEYS: db ">: details   B: stop", 0
 TWHOLE: db "The whole thing", 0
 TMENU: db 10, 6, "Pick a transaction", 10, 0
 TPICK: db "A: read it", 0
@@ -611,7 +704,7 @@ TNEXT: db "A: next      B: stop", 0
 TMORE: db "A: more below", 0
 TLEFT: db "<: back", 0
 TREFUSED: db 4, "REFUSED", 10, 1, "This isn't a valid", 10, "transaction.", 10, 0
-TREADY: db 3, "You have seen all", 10, "of it.", 10, 1, "Hold A and B to sign", 0
+TREADY: db 3, "You have seen all", 10, "of it.", 10, 1, "Press START to sign", 0
 TMISSED: db 4, "Not yet.", 10, 1, "You haven't seen the", "end of page ", 0
 WHYS: dw W1, W2, W3, W4, W5, W6, W7, W8, W9
 W1: db "It ends too early.", 0
