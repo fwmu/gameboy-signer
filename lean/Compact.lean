@@ -63,12 +63,12 @@ structure Next (s t : Cpu) (to : Word) : Prop where
   c : t.c = s.c
   ram : Keeps s t
 
-theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (.call 0x13F8#16)) :
+theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (.call 0x340C#16)) :
     Ends (fun t => (s.hl = e ∧ Refuses 1 t) ∨ (s.hl ≠ e ∧ Next s t (s.pc + 3))) s := by
   obtain ⟨low, high, from_, upto, end_, above, below⟩ := f
   refine Ends.step _ at_ ?_
-  generalize u1 : exec { s with pc := s.pc + size (.call 0x13F8#16) } (.call 0x13F8#16) = u
-  have hu : u = { Cpu.pushed { s with pc := s.pc + 3 } (s.pc + 3) with pc := 0x13F8#16 } := u1.symm
+  generalize u1 : exec { s with pc := s.pc + size (.call 0x340C#16) } (.call 0x340C#16) = u
+  have hu : u = { Cpu.pushed { s with pc := s.pc + 3 } (s.pc + 3) with pc := 0x340C#16 } := u1.symm
   have uk : Keeps s u := by
     rw [hu]; exact pushed_keeps { s with pc := s.pc + 3 } (s.pc + 3) above
   have ut : u.top = s.pc + 3 := by
@@ -77,7 +77,7 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
   have uhl : u.hl = s.hl := by rw [hu]; rfl
   have ub : u.b = s.b := by rw [hu]; rfl
   have uc : u.c = s.c := by rw [hu]; rfl
-  have upc : u.pc = 0x13F8#16 := by rw [hu]
+  have upc : u.pc = 0x340C#16 := by rw [hu]
   -- `getb` needs two bytes of stack less room than its caller, so its own bounds are a little lower
   have r1 := uk 0xFF80#16 (by bv_decide)
   have r2 := uk 0xFF81#16 (by bv_decide)
@@ -91,23 +91,23 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
     rw [k.ram]
     exact uk x hx
 
-theorem fetchedC : fetch 0x1416#16 = some (.call 0x13F8#16) ∧ fetch 0x1419#16 = some (.ld .c .a) ∧ fetch 0x141A#16 = some (.ldN .b 0#8)
-    ∧ fetch 0x141C#16 = some (.bit7 .a) ∧ fetch 0x141E#16 = some (.retIf .z) ∧ fetch 0x141F#16 = some (.call 0x13F8#16)
-    ∧ fetch 0x1422#16 = some (.or_ .a) ∧ fetch 0x1423#16 = some (.jrIf .z 0x1F#8) ∧ fetch 0x1425#16 = some (.push .af)
-    ∧ fetch 0x1426#16 = some (.andN 0x7F#8) ∧ fetch 0x1428#16 = some (.srl .a) ∧ fetch 0x142A#16 = some (.ld .b .a)
-    ∧ fetch 0x142B#16 = some (.jrIf .c 2#8) ∧ fetch 0x142D#16 = some (.res7 .c) ∧ fetch 0x142F#16 = some (.pop .af)
-    ∧ fetch 0x1430#16 = some (.bit7 .a) ∧ fetch 0x1432#16 = some (.retIf .z) ∧ fetch 0x1433#16 = some (.push .bc)
-    ∧ fetch 0x1434#16 = some (.call 0x13F8#16) ∧ fetch 0x1437#16 = some (.pop .bc) ∧ fetch 0x1438#16 = some (.or_ .a)
-    ∧ fetch 0x1439#16 = some (.jrIf .z 9#8) ∧ fetch 0x143B#16 = some (.cpN 4#8) ∧ fetch 0x143D#16 = some (.jrIf .nc 5#8)
-    ∧ fetch 0x143F#16 = some .rrca ∧ fetch 0x1440#16 = some .rrca ∧ fetch 0x1441#16 = some (.or_ .b)
-    ∧ fetch 0x1442#16 = some (.ld .b .a) ∧ fetch 0x1443#16 = some .ret ∧ fetch 0x1444#16 = some (.ldN .b 2#8)
-    ∧ fetch 0x1446#16 = some (.jr 0xA4#8) := by decide
+theorem fetchedC : fetch 0x342A#16 = some (.call 0x340C#16) ∧ fetch 0x342D#16 = some (.ld .c .a) ∧ fetch 0x342E#16 = some (.ldN .b 0#8)
+    ∧ fetch 0x3430#16 = some (.bit7 .a) ∧ fetch 0x3432#16 = some (.retIf .z) ∧ fetch 0x3433#16 = some (.call 0x340C#16)
+    ∧ fetch 0x3436#16 = some (.or_ .a) ∧ fetch 0x3437#16 = some (.jrIf .z 0x1F#8) ∧ fetch 0x3439#16 = some (.push .af)
+    ∧ fetch 0x343A#16 = some (.andN 0x7F#8) ∧ fetch 0x343C#16 = some (.srl .a) ∧ fetch 0x343E#16 = some (.ld .b .a)
+    ∧ fetch 0x343F#16 = some (.jrIf .c 2#8) ∧ fetch 0x3441#16 = some (.res7 .c) ∧ fetch 0x3443#16 = some (.pop .af)
+    ∧ fetch 0x3444#16 = some (.bit7 .a) ∧ fetch 0x3446#16 = some (.retIf .z) ∧ fetch 0x3447#16 = some (.push .bc)
+    ∧ fetch 0x3448#16 = some (.call 0x340C#16) ∧ fetch 0x344B#16 = some (.pop .bc) ∧ fetch 0x344C#16 = some (.or_ .a)
+    ∧ fetch 0x344D#16 = some (.jrIf .z 9#8) ∧ fetch 0x344F#16 = some (.cpN 4#8) ∧ fetch 0x3451#16 = some (.jrIf .nc 5#8)
+    ∧ fetch 0x3453#16 = some .rrca ∧ fetch 0x3454#16 = some .rrca ∧ fetch 0x3455#16 = some (.or_ .b)
+    ∧ fetch 0x3456#16 = some (.ld .b .a) ∧ fetch 0x3457#16 = some .ret ∧ fetch 0x3458#16 = some (.ldN .b 2#8)
+    ∧ fetch 0x345A#16 = some (.jr 0xA4#8) := by decide
 
 attribute [local irreducible] fetch
 
 macro "at_" i:term : tactic => `(tactic|
   (refine Ends.step $i (by simp only [fetchedC]) ?_
-   simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.test, Cpu.pushed, Cpu.getPair, Cpu.setPair, BitVec.reduceAdd,
+   simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.shifted, Cpu.test, Cpu.pushed, Cpu.getPair, Cpu.setPair, BitVec.reduceAdd,
      BitVec.reduceSignExtend]))
 
 theorem read_hi {s : Cpu} {r : Word → Byte} {sp : Word} {u v : Byte} (above : (0xC100#16).ult sp) (below : sp.ule 0xD000#16)
@@ -137,7 +137,7 @@ def Reads (s : Cpu) (e : Word) (t : Cpu) : Prop :=
   | .no why => Refuses why t
   | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps s t
 
-theorem bad {s : Cpu} (p : s.pc = 0x1444#16) : Ends (Refuses 2) s := by
+theorem bad {s : Cpu} (p : s.pc = 0x3458#16) : Ends (Refuses 2) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   simp only at p
   subst p
@@ -155,14 +155,14 @@ structure Mid (s t : Cpu) (at_ hl : Word) : Prop where
   hl : t.hl = hl
   ram : Keeps s t
 
-theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (m : Mid s t 0x1433#16 (s.hl + 2)) (n0 : s.hl ≠ e)
+theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (m : Mid s t 0x3447#16 (s.hl + 2)) (n0 : s.hl ≠ e)
     (n1 : s.hl + 1 ≠ e) (hx : (s.ram s.hl).msb = true) (hy : (s.ram (s.hl + 1)).msb = true)
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
   obtain ⟨low, high, from_, upto, end_, above, below⟩ := f
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨mp, msp, mhl, mr⟩ := m
-  replace mp : pc = 0x1433#16 := mp
+  replace mp : pc = 0x3447#16 := mp
   replace msp : sp = s.sp := msp
   replace mhl : h ++ l = s.hl + 2 := mhl
   simp only at bc
@@ -196,7 +196,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   replace q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨kpc, ksp, ka, khl, kb, kc, kr⟩ := k
-  replace kpc : pc2 = 0x1437#16 := kpc
+  replace kpc : pc2 = 0x344B#16 := kpc
   replace ksp : sp2 = sp - 2 := ksp
   replace khl : h2 ++ l2 = s.hl + 3 := by
     have z : (h2 ++ l2 : Word) = (h ++ l : Word) + 1 := khl
@@ -268,7 +268,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
 
 /-- From the `pop af` in the middle on: a second byte y was read, and bc holds the 14 bits so far. -/
 theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (n0 : s.hl ≠ e) (n1 : s.hl + 1 ≠ e)
-    (hx : (s.ram s.hl).msb = true) (hy0 : s.ram (s.hl + 1) ≠ 0) (tpc : t.pc = 0x142F#16) (tsp : t.sp = s.sp - 2)
+    (hx : (s.ram s.hl).msb = true) (hy0 : s.ram (s.hl + 1) ≠ 0) (tpc : t.pc = 0x3443#16) (tsp : t.sp = s.sp - 2)
     (thl : t.hl = s.hl + 2) (tk : Keeps s t) (ta : t.read (t.sp + 1) = s.ram (s.hl + 1))
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
@@ -297,15 +297,15 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
     exact third f room ⟨rfl, back, thl, tk⟩ n0 n1 hx hy bc
 
 theorem join_odd (x y : Byte) (hx : x.msb = true) (h : (y &&& 0x7F#8).getLsbD 0 = true) :
-    ((y &&& 0x7F#8) >>> 1 ++ x : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
+    (((y &&& 0x7F#8).extractLsb' 1 7).zeroExtend 8 ++ x : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
   bv_decide
 
 theorem join_even (x y : Byte) (h : (y &&& 0x7F#8).getLsbD 0 = false) :
-    ((y &&& 0x7F#8) >>> 1 ++ (x &&& 0x7F) : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
+    (((y &&& 0x7F#8).extractLsb' 1 7).zeroExtend 8 ++ (x &&& 0x7F) : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
   bv_decide
 
 /-- **`compact` does what the rule says**, for every message, every place in it and every end. -/
-theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (p : s.pc = 0x1416#16) : Ends (Reads s e) s := by
+theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (p : s.pc = 0x342A#16) : Ends (Reads s e) s := by
   have ⟨low, high, from_, upto, end_, above, below⟩ := f
   refine Ends.then (call_getb f (by rw [p]; simp only [fetchedC])) ?_
   intro t k
@@ -316,7 +316,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     exact r
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨kpc, ksp, ka, khl, -, -, kr⟩ := k
-  replace kpc : pc = 0x1419#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
+  replace kpc : pc = 0x342D#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
   replace ksp : sp = s.sp := ksp
   replace ka : a = s.ram s.hl := ka
   replace khl : h ++ l = s.hl + 1 := khl
@@ -355,7 +355,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   have n1 : s.hl + 1 ≠ e := fun z => q (khl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
   obtain ⟨jpc, jsp, ja, jhl, jb, jc, jr⟩ := k
-  replace jpc : pc2 = 0x1422#16 := jpc
+  replace jpc : pc2 = 0x3436#16 := jpc
   replace jsp : sp2 = s.sp := jsp
   replace ja : a2 = s.ram (s.hl + 1) := Eq.trans ja here
   replace jhl : h2 ++ l2 = s.hl + 2 := by

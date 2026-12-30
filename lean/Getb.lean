@@ -24,17 +24,17 @@ structure FitsLow (s : Cpu) (e : Word) : Prop where
 def Refuses (why : Byte) (t : Cpu) : Prop := t.pc = failAt ∧ t.b = why
 
 
-theorem fetched : fetch 0x13F8#16 = some (.ldhA 0x80#8) ∧ fetch 0x13FA#16 = some (.cp .l) ∧ fetch 0x13FB#16 = some (.jrIf .nz 9#8)
-    ∧ fetch 0x13FD#16 = some (.ldhA 0x81#8) ∧ fetch 0x13FF#16 = some (.cp .h) ∧ fetch 0x1400#16 = some (.jrIf .nz 4#8)
-    ∧ fetch 0x1402#16 = some (.ldN .b 1#8) ∧ fetch 0x1404#16 = some (.jr 0xE6#8) ∧ fetch 0x1406#16 = some .ldHlInc
-    ∧ fetch 0x1407#16 = some .ret := by decide
+theorem fetched : fetch 0x340C#16 = some (.ldhA 0x80#8) ∧ fetch 0x340E#16 = some (.cp .l) ∧ fetch 0x340F#16 = some (.jrIf .nz 9#8)
+    ∧ fetch 0x3411#16 = some (.ldhA 0x81#8) ∧ fetch 0x3413#16 = some (.cp .h) ∧ fetch 0x3414#16 = some (.jrIf .nz 4#8)
+    ∧ fetch 0x3416#16 = some (.ldN .b 1#8) ∧ fetch 0x3418#16 = some (.jr 0xE6#8) ∧ fetch 0x341A#16 = some .ldHlInc
+    ∧ fetch 0x341B#16 = some .ret := by decide
 
 attribute [local irreducible] fetch
 
 /-- One instruction, with its result worked out as far as it goes. -/
 macro "go" i:term : tactic => `(tactic|
   (refine Ends.step $i (by simp only [fetched]) ?_
-   simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.test, BitVec.reduceAdd, BitVec.reduceSignExtend]))
+   simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.shifted, Cpu.test, BitVec.reduceAdd, BitVec.reduceSignExtend]))
 
 theorem same (x y : Byte) : (x - y - (BitVec.ofBool false).zeroExtend 8 == 0) = (x == y) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
@@ -43,7 +43,7 @@ theorem same (x y : Byte) : (x - y - (BitVec.ofBool false).zeroExtend 8 == 0) = 
 theorem ends_with (h l : Byte) : (h ++ l).extractLsb' 0 8 = l ∧ (h ++ l).extractLsb' 8 8 = h := by
   constructor <;> bv_decide
 
-theorem getb_end {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x13F8#16) (none_ : s.hl = e) : Ends (Refuses 1) s := by
+theorem getb_end {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x340C#16) (none_ : s.hl = e) : Ends (Refuses 1) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   obtain ⟨low, high, -⟩ := f
   simp only [Cpu.hl] at p none_ low high
@@ -77,7 +77,7 @@ structure Took (s t : Cpu) : Prop where
   de : t.d = s.d ∧ t.e = s.e
   ram : t.ram = s.ram
 
-theorem getb_last {s : Cpu} (from_ : (0xD000#16).ule s.hl) (p : s.pc = 0x1406#16) : Ends (Took s) s := by
+theorem getb_last {s : Cpu} (from_ : (0xD000#16).ule s.hl) (p : s.pc = 0x341A#16) : Ends (Took s) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   simp only [Cpu.hl] at p from_
   subst p
@@ -88,7 +88,7 @@ theorem getb_last {s : Cpu} (from_ : (0xD000#16).ule s.hl) (p : s.pc = 0x1406#16
   · simp only [Cpu.read, Cpu.hl, q]; rfl
   · simp only [Cpu.hl]; bv_decide
 
-theorem getb_some {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x13F8#16) (some_ : s.hl ≠ e) : Ends (Took s) s := by
+theorem getb_some {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x340C#16) (some_ : s.hl ≠ e) : Ends (Took s) s := by
   have from_ := f.from_
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   obtain ⟨low, high, -⟩ := f

@@ -31,7 +31,7 @@ def demos():
 
 
 def source():
-    out = [(root / "src" / f).read_text() for f in ["main.asm", "sign.asm", "text.asm", "parse.asm", "show.asm"]]
+    out = [(root / "src" / f).read_text() for f in ["main.asm", "sign.asm", "text.asm", "show.asm"]]
     row = lambda b: "\n".join("db " + ",".join(map(str, b[i:i + 32])) for i in range(0, len(b), 32))
     out.append(f"KNOWNS = {len(KNOWN)}\nKNOWN:\n" + "\n".join(row(k) for k, _ in KNOWN))
     out.append("KNOWNAME: dw " + ", ".join(f"KN{i}" for i in range(len(KNOWN))))
@@ -43,6 +43,7 @@ def source():
     out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(PUBLIC) + "\nSEED:\n" + row(SEED))
     # A slot for a transaction of your own: 18 bytes for its name, then its length and the message. The web page fills it in.
     out.append(tables.source() + '\norg $6800\nOWN: db "Your own (empty)", 0, 0\ndw 0\nds 1167')
+    out.append((root / "src" / "reader.asm").read_text())   # what Lean wrote: see lean/Reader.lean
     return "\n".join(out)
 
 

@@ -38,7 +38,8 @@ jobs:
           if [ "$ok" != 0 ] || grep -q sorry /tmp/log; then
             awk '/error:|sorry/{n=9} /⊢/{n=7} n-->0' /tmp/log | head -c 6000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1
           fi
-      - run: |
-          cc -O2 -w -o tools/gb tools/gb.c && python3 tools/build.py
-          python3 tools/lean.py --check
-          python3 test/test_lean.py $(cd lean && lake exe emit)
+      - name: The bytes in the ROM are the ones that Lean writes
+        run: |
+          cd lean && lake exe emit asm > ../src/reader.asm && lake exe emit bytes > /tmp/bytes && mv /tmp/bytes Bytes.lean && cd ..
+          git diff --exit-code || { echo "::error::Lean writes other bytes than these"; exit 1; }
+          cc -O2 -w -o tools/gb tools/gb.c && python3 tools/build.py && python3 test/test_lean.py
