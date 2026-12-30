@@ -20,8 +20,21 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - **It hasn't run on a real console**, only in emulators: a small one in `tools/gb.c`, and [PyBoy](https://github.com/Baekalfen/PyBoy).
 - **The transactions are built in.** Getting one in and the signature out, over the link cable, comes next.
 - **The key is a public test key** from RFC 8032. Never send anything to it. Keeping a real one needs more thought than this has had.
-- **It isn't in Lean, and nothing here is proven.** It is 8-bit assembly that is tested against a second reader and a second signer.
+- **Only the bounds check comes from Lean so far.** The rest is 8-bit assembly that is tested against a second reader and a second
+  signer, and not proven.
 - An account that comes from an on-chain lookup table shows as its number, since only the chain knows its address.
+
+## The part that Lean wrote
+
+[toly's answer](https://x.com/toly/status/2138356365295034577) was to let Lean generate the assembly. `skip` is the first piece: ten bytes
+that every length in a transaction goes through, and the place where the handwritten version had its worst bug.
+
+- `lean/Cpu.lean` is a model of the CPU that runs bytes from memory. It has the six instructions that `skip` uses.
+- `lean/Skip.lean` has the ten bytes and two theorems, for every pointer, every length and every end. If the bytes are there, it returns with
+  the pointer just past them. If they aren't, it goes to the refusal. A third shows a length that the first version let through.
+- CI has Lean print the bytes, and checks that the ROM has exactly those.
+
+You still have to trust that the model matches the real CPU, that memory and the code are set up as `Ready` says, and Lean, with its compiler, since `bv_decide` uses that.
 
 ## Try it
 
