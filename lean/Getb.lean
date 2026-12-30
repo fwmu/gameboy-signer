@@ -14,6 +14,12 @@ structure Fits (s : Cpu) (e : Word) : Prop where
   above : (0xC100#16).ult s.sp
   below : s.sp.ule 0xD000#16
 
+/-- As much of it as `getb` itself needs. -/
+structure FitsLow (s : Cpu) (e : Word) : Prop where
+  low : s.ram 0xFF80#16 = e.extractLsb' 0 8
+  high : s.ram 0xFF81#16 = e.extractLsb' 8 8
+  from_ : (0xD000#16).ule s.hl
+
 /-- Going to `fail` with `why` in b. -/
 def Refuses (why : Byte) (t : Cpu) : Prop := t.pc = failAt ∧ t.b = why
 
@@ -37,9 +43,9 @@ theorem same (x y : Byte) : (x - y - (BitVec.ofBool false).zeroExtend 8 == 0) = 
 theorem ends_with (h l : Byte) : (h ++ l).extractLsb' 0 8 = l ∧ (h ++ l).extractLsb' 8 8 = h := by
   constructor <;> bv_decide
 
-theorem getb_end {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (none_ : s.hl = e) : Ends (Refuses 1) s := by
+theorem getb_end {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x13F8#16) (none_ : s.hl = e) : Ends (Refuses 1) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
-  obtain ⟨low, high, -, -, -, -, -⟩ := f
+  obtain ⟨low, high, -⟩ := f
   simp only [Cpu.hl] at p none_ low high
   subst p none_
   rw [(ends_with h l).1] at low
@@ -82,10 +88,10 @@ theorem getb_last {s : Cpu} (from_ : (0xD000#16).ule s.hl) (p : s.pc = 0x1406#16
   · simp only [Cpu.read, Cpu.hl, q]; rfl
   · simp only [Cpu.hl]; bv_decide
 
-theorem getb_some {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (some_ : s.hl ≠ e) : Ends (Took s) s := by
+theorem getb_some {s : Cpu} {e : Word} (f : FitsLow s e) (p : s.pc = 0x13F8#16) (some_ : s.hl ≠ e) : Ends (Took s) s := by
   have from_ := f.from_
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
-  obtain ⟨low, high, -, -, -, -, -⟩ := f
+  obtain ⟨low, high, -⟩ := f
   simp only [Cpu.hl] at p some_ low high from_
   subst p
   have r1 : ∀ s : Cpu, s.ram = ram → s.read (0xFF#8 ++ 0x80#8) = e.extractLsb' 0 8 := fun s q => by simp [Cpu.read, q, low]
