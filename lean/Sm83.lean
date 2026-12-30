@@ -27,9 +27,9 @@ structure Cpu where
 /-- The byte of the ROM at p. Outside of the routines that Rom.lean has it is 0. -/
 def romAt (p : Word) : Byte := romBytes.getD (p.toNat - romStart) 0
 
-inductive Reg | b | c | d | e | h | l | a
-inductive Pair | bc | de | hl | af
-inductive Cond | nz | z | nc | c
+inductive Reg | b | c | d | e | h | l | a deriving DecidableEq
+inductive Pair | bc | de | hl | af deriving DecidableEq
+inductive Cond | nz | z | nc | c deriving DecidableEq
 
 inductive Instr
   | nop
@@ -55,6 +55,7 @@ inductive Instr
   | call (to : Word)
   | ret
   | retIf (k : Cond)
+  deriving DecidableEq
 
 def reg : BitVec 3 → Option Reg
   | 0 => some .b | 1 => some .c | 2 => some .d | 3 => some .e
