@@ -1,3 +1,4 @@
 tools/gb
 build/
 __pycache__/
+lean/.lake/

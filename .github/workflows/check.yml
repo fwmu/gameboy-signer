@@ -25,3 +25,18 @@ jobs:
       - if: always() && contains(matrix.test, 'pyboy')
         uses: actions/upload-artifact@v4
         with: { name: rom, path: build }
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with: { lake-package-directory: lean, auto-config: false, build: false }
+      - working-directory: lean
+        run: |
+          lake build 2>&1 | tee /tmp/log && ok=${PIPESTATUS[0]} || ok=1
+          if [ "$ok" != 0 ] || grep -q sorry /tmp/log; then
+            head -c 3800 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1
+          fi
+      - run: |
+          cc -O2 -w -o tools/gb tools/gb.c && python3 tools/build.py
+          python3 test/test_lean.py $(cd lean && lake exe emit)

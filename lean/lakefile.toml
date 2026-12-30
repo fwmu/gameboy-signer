@@ -1,0 +1,12 @@
+name = "gameboy"
+defaultTargets = ["Skip", "emit"]
+
+[[lean_lib]]
+name = "Cpu"
+
+[[lean_lib]]
+name = "Skip"
+
+[[lean_exe]]
+name = "emit"
+root = "Emit"
