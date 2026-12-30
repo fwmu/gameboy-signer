@@ -1,11 +1,20 @@
 name = "gameboy"
-defaultTargets = ["Skip", "emit"]
+defaultTargets = ["Skip", "Getb", "emit"]
 
 [[lean_lib]]
 name = "Cpu"
 
 [[lean_lib]]
 name = "Skip"
+
+[[lean_lib]]
+name = "Rom"
+
+[[lean_lib]]
+name = "Sm83"
+
+[[lean_lib]]
+name = "Getb"
 
 [[lean_exe]]
 name = "emit"

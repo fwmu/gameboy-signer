@@ -39,4 +39,5 @@ jobs:
           fi
       - run: |
           cc -O2 -w -o tools/gb tools/gb.c && python3 tools/build.py
+          python3 tools/lean.py --check
           python3 test/test_lean.py $(cd lean && lake exe emit)
