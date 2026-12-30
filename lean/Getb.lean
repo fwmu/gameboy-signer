@@ -97,7 +97,11 @@ theorem getb_some {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (so
   simp only [same]
   cases z1 : (e.extractLsb' 0 8 == l)
   · simp only [Bool.not_false, if_true]
-    refine (getb_last from_ rfl).then fun t k => Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
+    refine Ends.then (getb_last ?_ ?_) ?_
+    · exact from_
+    · rfl
+    · intro t k
+      exact Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
   go (.ldhA 0x81#8)
   rw [r2 _ rfl]
@@ -111,7 +115,11 @@ theorem getb_some {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (so
     apply some_
     bv_decide
   simp only [z2, Bool.not_false, if_true]
-  exact (getb_last from_ rfl).then fun t k => Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
+  refine Ends.then (getb_last ?_ ?_) ?_
+  · exact from_
+  · rfl
+  · intro t k
+    exact Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
 
 #print axioms getb_end
 #print axioms getb_some
