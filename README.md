@@ -26,7 +26,7 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - **The key in this repository's ROM is a public test key** from RFC 8032. Never send anything to it. The web page makes its own key, in your
   browser, and puts it in the ROM that you download from there.
 - **Nobody has audited it.** Only use it with what you can afford to lose.
-- **The reader isn't proven as a whole.** Three of its routines are. Its main loop is tested and not proven, and so are the screens and the
+- **The reader isn't proven as a whole.** Its five routines are. Its main loop is tested and not proven, and so are the screens and the
   signing, which are 8-bit assembly.
 - It refuses version 1 messages.
 - An account that comes from an on-chain lookup table shows as its number, since only the chain knows its address.
@@ -39,7 +39,8 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
   `src/reader.asm`. CI has Lean write them again, and fails if the ROM would get any others.
 - `lean/Sm83.lean` is a model of the CPU. It fetches and decodes those same bytes.
 - Proven for every message and every pointer into it: `getb` takes the next byte or refuses if there is none (`Getb.lean`), `compact` reads a
-  length just as the rule in `Compact.lean` says, in its shortest form only, and `skip` never goes past the end (`Skips.lean`).
+  length just as the rule in `Compact.lean` says, in its shortest form only, `skip` never goes past the end (`Skips.lean`),
+  and `count` and `times32` add up without going round (`Counts.lean`).
 - `Proven.lean` ties the bytes in the proofs to the program in `Reader.lean`.
 
 You still have to trust that the model matches the real CPU, that memory is set up as the theorems say, and Lean with its compiler,
