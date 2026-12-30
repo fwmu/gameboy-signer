@@ -162,7 +162,9 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   obtain ⟨low, high, from_, upto, end_, above, below⟩ := f
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   obtain ⟨mp, msp, mhl, mr⟩ := m
-  simp only [Cpu.hl] at mp msp mhl
+  have mp : pc = 0x1433#16 := mp
+  have msp : sp = s.sp := msp
+  have mhl : h ++ l = s.hl + 2 := mhl
   simp only at bc
   subst mp
   have hy0 : s.ram (s.hl + 1) ≠ 0 := by intro z; rw [z] at hy; simp at hy
@@ -263,6 +265,7 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
+  have thl : h ++ l = s.hl + 2 := thl
   simp only at tpc tsp ta bc
   subst tpc
   have back : sp + 2 = s.sp := by rw [tsp]; bv_decide
