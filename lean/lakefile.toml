@@ -23,6 +23,9 @@ name = "Compact"
 name = "Skips"
 
 [[lean_lib]]
+name = "Counts"
+
+[[lean_lib]]
 name = "Proven"
 
 [[lean_exe]]

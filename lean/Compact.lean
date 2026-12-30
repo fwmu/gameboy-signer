@@ -61,6 +61,7 @@ structure Next (s t : Cpu) (to : Word) : Prop where
   hl : t.hl = s.hl + 1
   b : t.b = s.b
   c : t.c = s.c
+  d : t.d = s.d
   ram : Keeps s t
 
 theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (.call 0x340C#16)) :
@@ -77,6 +78,7 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
   have uhl : u.hl = s.hl := by rw [hu]; rfl
   have ub : u.b = s.b := by rw [hu]; rfl
   have uc : u.c = s.c := by rw [hu]; rfl
+  have ud : u.d = s.d := by rw [hu]; rfl
   have upc : u.pc = 0x340C#16 := by rw [hu]
   -- `getb` needs two bytes of stack less room than its caller, so its own bounds are a little lower
   have r1 := uk 0xFF80#16 (by bv_decide)
@@ -86,7 +88,7 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
   by_cases n : s.hl = e
   · exact (getb_end g upc (by rw [uhl]; exact n)).then fun t k => Ends.now (Or.inl ⟨n, k⟩)
   · refine (getb_some g upc (by rw [uhl]; exact n)).then fun t k => Ends.now (Or.inr ⟨n, ?_⟩)
-    refine ⟨by rw [k.pc, ut], by rw [k.sp, usp]; bv_decide, by rw [k.a, uhl, r3], by rw [k.hl, uhl], by rw [k.b, ub], by rw [k.c, uc], ?_⟩
+    refine ⟨by rw [k.pc, ut], by rw [k.sp, usp]; bv_decide, by rw [k.a, uhl, r3], by rw [k.hl, uhl], by rw [k.b, ub], by rw [k.c, uc], by rw [k.de.1, ud], ?_⟩
     intro x hx
     rw [k.ram]
     exact uk x hx
@@ -135,7 +137,7 @@ theorem top_kept {s t : Cpu} (k : Keeps s t) (h : t.sp = s.sp) (above : (0xC100#
 def Reads (s : Cpu) (e : Word) (t : Cpu) : Prop :=
   match readLen s.ram s.hl e with
   | .no why => Refuses why t
-  | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps s t
+  | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps s t ∧ t.d = s.d
 
 theorem bad {s : Cpu} (p : s.pc = 0x3458#16) : Ends (Refuses 2) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
@@ -154,6 +156,7 @@ structure Mid (s t : Cpu) (at_ hl : Word) : Prop where
   sp : t.sp = s.sp
   hl : t.hl = hl
   ram : Keeps s t
+  d : t.d = s.d
 
 theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (m : Mid s t 0x3447#16 (s.hl + 2)) (n0 : s.hl ≠ e)
     (n1 : s.hl + 1 ≠ e) (hx : (s.ram s.hl).msb = true) (hy : (s.ram (s.hl + 1)).msb = true)
@@ -161,7 +164,8 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     Ends (Reads s e) t := by
   obtain ⟨low, high, from_, upto, end_, above, below⟩ := f
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
-  obtain ⟨mp, msp, mhl, mr⟩ := m
+  obtain ⟨mp, msp, mhl, mr, md⟩ := m
+  replace md : d = s.d := md
   replace mp : pc = 0x3447#16 := mp
   replace msp : sp = s.sp := msp
   replace mhl : h ++ l = s.hl + 2 := mhl
@@ -195,7 +199,8 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     exact r
   replace q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
-  obtain ⟨kpc, ksp, ka, khl, kb, kc, kr⟩ := k
+  obtain ⟨kpc, ksp, ka, khl, kb, kc, kd, kr⟩ := k
+  replace kd : d2 = s.d := Eq.trans kd md
   replace kpc : pc2 = 0x344B#16 := kpc
   replace ksp : sp2 = sp - 2 := ksp
   replace khl : h2 ++ l2 = s.hl + 3 := by
@@ -260,7 +265,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
       ||| (s.ram (s.hl + 2)).zeroExtend 16 <<< 14) (s.hl + 3) := by
     simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4', if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
   simp only [Reads, rule]
-  refine ⟨top_kept all back above below, ?_, ?_, khl, all⟩
+  refine ⟨top_kept all back above below, ?_, ?_, khl, all, kd⟩
   · rw [back]
   · rw [← bc, ← ka]
     clear all kr kp R1 R2 mr ka
@@ -269,11 +274,12 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
 /-- From the `pop af` in the middle on: a second byte y was read, and bc holds the 14 bits so far. -/
 theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (n0 : s.hl ≠ e) (n1 : s.hl + 1 ≠ e)
     (hx : (s.ram s.hl).msb = true) (hy0 : s.ram (s.hl + 1) ≠ 0) (tpc : t.pc = 0x3443#16) (tsp : t.sp = s.sp - 2)
-    (thl : t.hl = s.hl + 2) (tk : Keeps s t) (ta : t.read (t.sp + 1) = s.ram (s.hl + 1))
+    (thl : t.hl = s.hl + 2) (tk : Keeps s t) (td : t.d = s.d) (ta : t.read (t.sp + 1) = s.ram (s.hl + 1))
     (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
     Ends (Reads s e) t := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
   replace thl : h ++ l = s.hl + 2 := thl
+  replace td : d = s.d := td
   simp only at tpc tsp ta bc
   subst tpc
   have back : sp + 2 = s.sp := by rw [tsp]; bv_decide
@@ -289,12 +295,12 @@ theorem second {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.s
     have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1)).zeroExtend 16 <<< 7) (s.hl + 2) := by
       simp only [readLen, n0, hx, n1, hy0, hy, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
-    refine ⟨top_kept tk back f.above f.below, by rw [back], ?_, thl, tk⟩
+    refine ⟨top_kept tk back f.above f.below, by rw [back], ?_, thl, tk, td⟩
     rw [bc]
     clear T ta
     bv_decide
   · simp only [Bool.not_true, Bool.false_eq_true, if_false]
-    exact third f room ⟨rfl, back, thl, tk⟩ n0 n1 hx hy bc
+    exact third f room ⟨rfl, back, thl, tk, td⟩ n0 n1 hx hy bc
 
 theorem join_odd (x y : Byte) (hx : x.msb = true) (h : (y &&& 0x7F#8).getLsbD 0 = true) :
     (((y &&& 0x7F#8).extractLsb' 1 7).zeroExtend 8 ++ x : BitVec (8 + 8)) = (x &&& 0x7F).zeroExtend 16 ||| (y &&& 0x7F).zeroExtend 16 <<< 7 := by
@@ -315,7 +321,8 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     simp only [Reads, rule]
     exact r
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
-  obtain ⟨kpc, ksp, ka, khl, -, -, kr⟩ := k
+  obtain ⟨kpc, ksp, ka, khl, -, -, kd, kr⟩ := k
+  replace kd : d = s.d := kd
   replace kpc : pc = 0x342D#16 := by have z : pc = s.pc + 3 := kpc; rw [z, p]; rfl
   replace ksp : sp = s.sp := ksp
   replace ka : a = s.ram s.hl := ka
@@ -332,7 +339,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     refine Ends.now ?_
     have rule : readLen s.ram s.hl e = .ok ((s.ram s.hl).zeroExtend 16) (s.hl + 1) := by simp only [readLen, n0, hx, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
-    refine ⟨top_kept kr rfl above below, by trivial, ?_, khl, kr⟩
+    refine ⟨top_kept kr rfl above below, by trivial, ?_, khl, kr, kd⟩
     rw [← ka]
     clear kr
     bv_decide
@@ -354,7 +361,8 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     exact r
   have n1 : s.hl + 1 ≠ e := fun z => q (khl.trans z)
   obtain ⟨a2, b2, c2, d2, e2, h2, l2, fz2, fn2, fh2, fc2, sp2, pc2, ram2⟩ := u
-  obtain ⟨jpc, jsp, ja, jhl, jb, jc, jr⟩ := k
+  obtain ⟨jpc, jsp, ja, jhl, jb, jc, jd, jr⟩ := k
+  replace jd : d2 = s.d := Eq.trans jd kd
   replace jpc : pc2 = 0x3436#16 := jpc
   replace jsp : sp2 = s.sp := jsp
   replace ja : a2 = s.ram (s.hl + 1) := Eq.trans ja here
@@ -392,14 +400,14 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   cases c0 : (a2 &&& 0x7F#8).getLsbD 0
   case true =>
     simp only [if_true]
-    refine second f room n0 n1 hx hy0 rfl rfl jhl (pk _ _ _ jr) ?_ ?_
+    refine second f room n0 n1 hx hy0 rfl rfl jhl (pk _ _ _ jr) jd ?_ ?_
     · refine (read_hi above below fun x _ => rfl).trans ?_
       rw [(ends_with _ _).2]; exact ja
     · rw [← ka, ← ja]
       exact join_odd _ _ xm c0
   simp only [Bool.false_eq_true, if_false]
   at_ (.res7 .c)
-  refine second f room n0 n1 hx hy0 rfl rfl jhl (pk _ _ _ jr) ?_ ?_
+  refine second f room n0 n1 hx hy0 rfl rfl jhl (pk _ _ _ jr) jd ?_ ?_
   · refine (read_hi above below fun x _ => rfl).trans ?_
     rw [(ends_with _ _).2]; exact ja
   · rw [← ka, ← ja]
