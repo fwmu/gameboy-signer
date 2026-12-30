@@ -35,7 +35,7 @@ jobs:
         run: |
           lake build 2>&1 | tee /tmp/log && ok=${PIPESTATUS[0]} || ok=1
           if [ "$ok" != 0 ] || grep -q sorry /tmp/log; then
-            head -c 3800 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1
+            awk '/error:|sorry/{n=9} /⊢/{n=7} n-->0' /tmp/log | head -c 6000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1
           fi
       - run: |
           cc -O2 -w -o tools/gb tools/gb.c && python3 tools/build.py

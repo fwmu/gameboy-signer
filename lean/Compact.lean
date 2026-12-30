@@ -190,7 +190,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
   rcases k with ⟨q, r⟩ | ⟨q, k⟩
   · have q : s.hl + 2 = e := mhl.symm.trans q
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 1 := by simp only [readLen, n0, hx, n1, hy0, hy, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   replace q : s.hl + 2 ≠ e := fun z => q (mhl.trans z)
@@ -228,7 +228,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     intro v r
     replace z0 : s.ram (s.hl + 2) = 0 := by rw [← ka]; exact eq_of_beq z0
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 2 := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   replace z0 : s.ram (s.hl + 2) ≠ 0 := by rw [← ka]; exact fun z => by simp [z] at z0
@@ -245,7 +245,7 @@ theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp
     intro v r
     have z4 : 4#8 ≤ s.ram (s.hl + 2) := by rw [← ka]; bv_decide
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 2 := by simp only [readLen, n0, hx, n1, hy0, hy, q, z0, z4, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
@@ -303,7 +303,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   intro t k
   rcases k with ⟨q, r⟩ | ⟨n0, k⟩
   · refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 1 := by simp only [readLen, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := t
@@ -341,7 +341,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
   rcases k with ⟨q, r⟩ | ⟨q, k⟩
   · have q : s.hl + 1 = e := khl.symm.trans q
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 1 := by simp only [readLen, n0, hx, q, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   have n1 : s.hl + 1 ≠ e := fun z => q (khl.trans z)
@@ -368,7 +368,7 @@ theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ul
     intro v r
     have y0 : s.ram (s.hl + 1) = 0 := by rw [← ja]; exact eq_of_beq y0
     refine Ends.now ?_
-    have rule : readLen s.ram s.hl e = .no _ := by simp only [readLen, n0, hx, n1, y0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
+    have rule : readLen s.ram s.hl e = .no 2 := by simp only [readLen, n0, hx, n1, y0, if_true, if_false, Bool.true_eq_false, or_false, false_or, or_true, true_or]
     simp only [Reads, rule]
     exact r
   have hy0 : s.ram (s.hl + 1) ≠ 0 := by rw [← ja]; exact fun z => by simp [z] at y0
