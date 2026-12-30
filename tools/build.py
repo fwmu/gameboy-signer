@@ -1,5 +1,6 @@
 """Builds build/signer.gb: python3 tools/build.py"""
 import hashlib
+import json
 from pathlib import Path
 
 from asm import assemble
@@ -70,4 +71,7 @@ if __name__ == "__main__":
     rom, names, used = build()
     (root / "build").mkdir(exist_ok=True)
     (root / "build/signer.gb").write_bytes(rom)
+    # Where the web page finds things in the file and in memory
+    places = {k.lower(): names[k] for k in ("SEED", "PUBKEY", "OWN", "SIG", "MLEN", "MSG", "SHADOW")}
+    (root / "build/signer.json").write_text(json.dumps(places) + "\n")
     print(f"build/signer.gb: {used:,} of {len(rom):,} bytes used")
