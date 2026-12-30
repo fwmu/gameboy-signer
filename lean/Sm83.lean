@@ -126,10 +126,10 @@ def test (s : Cpu) : Cond → Bool
   | .nz => !s.fz | .z => s.fz | .nc => !s.fc | .c => s.fc
 
 /-- What an address holds. Below $8000 is the cartridge. -/
-def read (s : Cpu) (p : Word) : Byte := if p.ult 0x8000 then romAt p else s.ram p
+def read (s : Cpu) (p : Word) : Byte := if p.ult 0x8000#16 then romAt p else s.ram p
 /-- Writing to the cartridge changes no memory. -/
 def write (m : Word → Byte) (p : Word) (v : Byte) : Word → Byte :=
-  fun q => if q == p && !p.ult 0x8000 then v else m q
+  fun q => if q == p && !p.ult 0x8000#16 then v else m q
 
 /-- Puts v on the stack. -/
 def pushed (s : Cpu) (v : Word) : Cpu :=

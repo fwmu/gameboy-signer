@@ -18,9 +18,9 @@ structure Fits (s : Cpu) (e : Word) : Prop where
 def Refuses (why : Byte) (t : Cpu) : Prop := t.pc = failAt ∧ t.b = why
 
 
-theorem fetched : fetch 0x13F8#16 = some (.ldhA 0x80) ∧ fetch 0x13FA#16 = some (.cp .l) ∧ fetch 0x13FB#16 = some (.jrIf .nz 9)
-    ∧ fetch 0x13FD#16 = some (.ldhA 0x81) ∧ fetch 0x13FF#16 = some (.cp .h) ∧ fetch 0x1400#16 = some (.jrIf .nz 4)
-    ∧ fetch 0x1402#16 = some (.ldN .b 1) ∧ fetch 0x1404#16 = some (.jr 0xE6) ∧ fetch 0x1406#16 = some .ldHlInc
+theorem fetched : fetch 0x13F8#16 = some (.ldhA 0x80#8) ∧ fetch 0x13FA#16 = some (.cp .l) ∧ fetch 0x13FB#16 = some (.jrIf .nz 9#8)
+    ∧ fetch 0x13FD#16 = some (.ldhA 0x81#8) ∧ fetch 0x13FF#16 = some (.cp .h) ∧ fetch 0x1400#16 = some (.jrIf .nz 4#8)
+    ∧ fetch 0x1402#16 = some (.ldN .b 1#8) ∧ fetch 0x1404#16 = some (.jr 0xE6#8) ∧ fetch 0x1406#16 = some .ldHlInc
     ∧ fetch 0x1407#16 = some .ret := by decide
 
 attribute [local irreducible] fetch
@@ -30,7 +30,9 @@ macro "go" i:term : tactic => `(tactic|
   (refine Ends.step $i (by simp only [fetched]) ?_
    simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.test, BitVec.reduceAdd, BitVec.reduceSignExtend]))
 
-theorem same (x y : Byte) : (x - y - (BitVec.ofBool false).zeroExtend 8 == 0) = (x == y) := by bv_decide
+theorem same (x y : Byte) : (x - y - (BitVec.ofBool false).zeroExtend 8 == 0) = (x == y) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+  bv_decide
 
 theorem ends_with (h l : Byte) : (h ++ l).extractLsb' 0 8 = l ∧ (h ++ l).extractLsb' 8 8 = h := by
   constructor <;> bv_decide
@@ -44,18 +46,18 @@ theorem getb_end {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (non
   rw [(ends_with h l).2] at high
   have r1 : ∀ s : Cpu, s.ram = ram → s.read (0xFF#8 ++ 0x80#8) = l := fun s q => by simp [Cpu.read, q, low]
   have r2 : ∀ s : Cpu, s.ram = ram → s.read (0xFF#8 ++ 0x81#8) = h := fun s q => by simp [Cpu.read, q, high]
-  go (.ldhA 0x80)
+  go (.ldhA 0x80#8)
   rw [r1 _ rfl]
   go (.cp .l)
-  go (.jrIf .nz 9)
+  go (.jrIf .nz 9#8)
   simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, if_false]
-  go (.ldhA 0x81)
+  go (.ldhA 0x81#8)
   rw [r2 _ rfl]
   go (.cp .h)
-  go (.jrIf .nz 4)
+  go (.jrIf .nz 4#8)
   simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, if_false]
-  go (.ldN .b 1)
-  go (.jr 0xE6)
+  go (.ldN .b 1#8)
+  go (.jr 0xE6#8)
   exact Ends.now ⟨rfl, rfl⟩
 
 /-- It took a byte and returned. -/
@@ -73,11 +75,11 @@ theorem getb_last {s : Cpu} (from_ : (0xD000#16).ule s.hl) (p : s.pc = 0x1406#16
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   simp only [Cpu.hl] at p from_
   subst p
-  have q : (h ++ l).ult 0x8000 = false := by bv_decide
+  have q : (h ++ l).ult 0x8000#16 = false := by bv_decide
   go .ldHlInc
   go .ret
   refine Ends.now ⟨rfl, rfl, ?_, ?_, rfl, rfl, ⟨rfl, rfl⟩, rfl⟩
-  · simp [Cpu.read, Cpu.hl, q]
+  · simp only [Cpu.read, Cpu.hl, q]; rfl
   · simp only [Cpu.hl]; bv_decide
 
 theorem getb_some {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (some_ : s.hl ≠ e) : Ends (Took s) s := by
@@ -88,22 +90,25 @@ theorem getb_some {s : Cpu} {e : Word} (f : Fits s e) (p : s.pc = 0x13F8#16) (so
   subst p
   have r1 : ∀ s : Cpu, s.ram = ram → s.read (0xFF#8 ++ 0x80#8) = e.extractLsb' 0 8 := fun s q => by simp [Cpu.read, q, low]
   have r2 : ∀ s : Cpu, s.ram = ram → s.read (0xFF#8 ++ 0x81#8) = e.extractLsb' 8 8 := fun s q => by simp [Cpu.read, q, high]
-  go (.ldhA 0x80)
+  go (.ldhA 0x80#8)
   rw [r1 _ rfl]
   go (.cp .l)
-  go (.jrIf .nz 9)
+  go (.jrIf .nz 9#8)
   simp only [same]
   cases z1 : (e.extractLsb' 0 8 == l)
   · simp only [Bool.not_false, if_true]
     refine (getb_last from_ rfl).then fun t k => Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
-  go (.ldhA 0x81)
+  go (.ldhA 0x81#8)
   rw [r2 _ rfl]
   go (.cp .h)
-  go (.jrIf .nz 4)
+  go (.jrIf .nz 4#8)
   simp only [same]
   have z2 : (e.extractLsb' 8 8 == h) = false := by
-    have : (h ++ l == e) = false := by simpa using some_
+    rw [beq_eq_false_iff_ne]
+    intro q
+    have z1 := eq_of_beq z1
+    apply some_
     bv_decide
   simp only [z2, Bool.not_false, if_true]
   exact (getb_last from_ rfl).then fun t k => Ends.now ⟨k.pc, k.sp, k.a, k.hl, k.b, k.c, k.de, k.ram⟩
