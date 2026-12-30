@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { gameboy } from '../web/gb.js'
 const rom = 'build/signer.gb', out = `${tmpdir()}/gb.ppm`
-const plan = [[10, 16], [14, 0], ...Array.from({ length: 9 }, (_, i) => [[90 + i * 30, 16], [94 + i * 30, 0]]).flat(), [400, 48], [420, 0]]
+const plan = [[10, 16], [14, 0], [60, 1], [64, 0], ...Array.from({ length: 9 }, (_, i) => [[90 + i * 30, 16], [94 + i * 30, 0]]).flat(), [400, 128], [420, 0]]
 for (const at of [5, 60, 150, 270, 399, 1000, 1950]) {
   execFileSync('tools/gb', [rom, '-c', String(at * 36000 + 400000), '-k', plan.map(p => `${p[0]}:${p[1].toString(16)}`).join(' '), '-s', `${at}:${out}`], { stdio: 'pipe' })
   const want = readFileSync(out).subarray(-160 * 144 * 3), gb = gameboy(readFileSync(rom))

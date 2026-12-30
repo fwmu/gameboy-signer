@@ -320,20 +320,21 @@ def size : Instr → Word
   | .call _ | .jp _ | .jpIf .. | .ldP .. | .ldAAt _ | .ldAtA _ | .ldSpAt _ => 3
   | _ => 1
 
-/-- One instruction. A byte that the model doesn't have stops it. -/
-def step (s : Cpu) : Cpu :=
-  match fetch s.pc with
+/-- Does what was fetched. A byte that the model doesn't have stops it. -/
+def act (s : Cpu) : Option Instr → Cpu
   | some i => exec { s with pc := s.pc + size i } i
   | none => s
+
+/-- One instruction. -/
+def step (s : Cpu) : Cpu := act s (fetch s.pc)
 
 /-- From s, the CPU gets to a state where P holds: either it holds now, or it gets there from the state after the next instruction. -/
 inductive Ends (P : Cpu → Prop) : Cpu → Prop
   | now {s : Cpu} (h : P s) : Ends P s
   | next {s : Cpu} (h : Ends P (step s)) : Ends P s
 
-theorem step_eq {s : Cpu} {i : Instr} (f : fetch s.pc = some i) : step s = exec { s with pc := s.pc + size i } i := by
-  unfold step
-  rw [f]
+theorem step_eq {s : Cpu} {i : Instr} (f : fetch s.pc = some i) : step s = exec { s with pc := s.pc + size i } i :=
+  congrArg (act s) f
 
 theorem Ends.step {P : Cpu → Prop} {s : Cpu} (i : Instr) (f : fetch s.pc = some i)
     (h : Ends P (exec { s with pc := s.pc + size i } i)) : Ends P s :=

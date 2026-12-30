@@ -28,9 +28,12 @@ gb.tick(400)
 assert "Send 1.5 SOL" in text(), text()
 gb.screen.image.convert("RGB").save("build/menu.png")
 press("a")
+assert "You send" in text() and "1.5 SOL" in text(), text()
+gb.screen.image.convert("RGB").save("build/send.png")
+press("right")
 assert "The whole thing" in text(), text()
 for _ in range(20):
-    if "Hold A and B" in text():
+    if "Press START" in text():
         break
     press("a")
 gb.button_press("a")
