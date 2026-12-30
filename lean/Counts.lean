@@ -37,9 +37,15 @@ theorem too_many {s : Cpu} (p : s.pc = 0x3478#16) : Ends (Refuses 7) s := by
 
 theorem below_carry (a b c : Byte) (k : (a.zeroExtend 9 + c.zeroExtend 9 + (BitVec.ofBool false).zeroExtend 9).msb = true) :
     Below a (b ++ c) = false := by unfold Below; bv_decide
-theorem below_high (a b c : Byte) (k : (b ||| b == 0) = false) : Below a (b ++ c) = false := by unfold Below; bv_decide
+theorem below_high (a b c : Byte) (k : (b ||| b == 0) = false) : Below a (b ++ c) = false := by
+  have n : b ≠ 0#8 := fun z => by subst z; simp at k
+  clear k
+  unfold Below; bv_decide
 theorem below_ok (a b c : Byte) (k : (a.zeroExtend 9 + c.zeroExtend 9 + (BitVec.ofBool false).zeroExtend 9).msb = false)
-    (z : (b ||| b == 0) = true) : Below a (b ++ c) = true := by unfold Below; bv_decide
+    (z : (b ||| b == 0) = true) : Below a (b ++ c) = true := by
+  have n : b = 0#8 := by have q := eq_of_beq z; rwa [BitVec.or_self] at q
+  clear z
+  unfold Below; bv_decide
 
 theorem count_adds {s : Cpu} (p : s.pc = 0x346E#16) : Ends (Counts s) s := by
   obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
