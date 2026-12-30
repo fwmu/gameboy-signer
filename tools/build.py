@@ -1,0 +1,71 @@
+"""Builds build/signer.gb: python3 tools/build.py"""
+import hashlib
+from pathlib import Path
+
+from asm import assemble
+from font import tiles
+import tables
+from solana import KNOWN, SYSTEM, key, message
+
+root = Path(__file__).parent.parent
+# The first key of RFC 8032's examples. Everyone knows it, so it must never hold anything.
+SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+PUBLIC = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+fake = lambda name: hashlib.sha256(name.encode()).digest()
+u64 = lambda n: n.to_bytes(8, "little")
+TOKEN, ATA, BUDGET, MEMO, USDC = KNOWN[1][0], KNOWN[3][0], KNOWN[4][0], KNOWN[5][0], KNOWN[6][0]
+
+
+def demos():
+    me, friend, mine, theirs, thief, dex, pool = PUBLIC, *map(fake, ["friend", "my usdc", "their usdc", "thief", "dex", "pool"])
+    return [
+        ("Send 1.5 SOL", message([1, 0, 1], [me, friend, SYSTEM], fake("a"), [(2, [0, 1], (2).to_bytes(4, "little") + u64(1_500_000_000))])),
+        ("Pay 25 USDC", message([1, 0, 4], [me, mine, theirs, USDC, TOKEN, BUDGET, MEMO], fake("b"), [
+            (5, [], b"\x02" + (60_000).to_bytes(4, "little")), (5, [], b"\x03" + u64(5_000)),
+            (4, [1, 3, 2, 0], b"\x0c" + u64(25_000_000) + b"\x06"), (6, [0], b"pizza, thanks!")])),
+        ("Claim FREE airdrop!", message([1, 0, 3], [me, mine, thief, TOKEN, MEMO, SYSTEM], fake("c"), [
+            (4, [], b"Claim 5000 USDC now"), (3, [1, 0], b"\x06\x02\x01" + thief), (5, [0, 2], (2).to_bytes(4, "little") + u64(2_000_000))])),
+        ("Swap on some DEX", message([1, 0, 2], [me, mine, pool, dex, TOKEN], fake("d"), [
+            (3, [0, 1, 2, 5, 6, 7, 4], bytes.fromhex("e517cb977ae3ad2a") + u64(1_000_000) + u64(0))], [(fake("table"), [4, 9], [1])])),
+    ]
+
+
+def source():
+    out = [(root / "src" / f).read_text() for f in ["main.asm", "sign.asm", "text.asm", "parse.asm", "show.asm"]]
+    row = lambda b: "\n".join("db " + ",".join(map(str, b[i:i + 32])) for i in range(0, len(b), 32))
+    out.append(f"KNOWNS = {len(KNOWN)}\nKNOWN:\n" + "\n".join(row(k) for k, _ in KNOWN))
+    out.append("KNOWNAME: dw " + ", ".join(f"KN{i}" for i in range(len(KNOWN))))
+    out += [f'KN{i}: db "{n}", 0' for i, (_, n) in enumerate(KNOWN)]
+    all_ = demos()
+    out.append(f"NDEMOS = {len(all_)}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))))
+    for i, (name, m) in enumerate(all_):
+        out.append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
+    out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(PUBLIC) + "\nSEED:\n" + row(SEED))
+    out.append(tables.source())
+    return "\n".join(out)
+
+
+def build(extra=""):
+    """`extra` is code that only the tests add."""
+    text = source()
+    code, rest = text.split("\norg $7000\n")
+    rom, names, used = assemble(code + "\n" + extra + "\norg $7000\n" + rest)
+    table = tables.points()
+    assert names["copy"] < 0x3F00 and names["addstep"] < 0x3F00   # they run while another bank is in
+    rom += table
+    used += len(table)
+    assert len(rom) == 0x10000
+    x = 0
+    for b in rom[0x134:0x14D]:
+        x = x - b - 1 & 255
+    rom[0x14D] = x
+    s = sum(rom) & 0xFFFF
+    rom[0x14E:0x150] = s.to_bytes(2, "big")
+    return bytes(rom), names, used
+
+
+if __name__ == "__main__":
+    rom, names, used = build()
+    (root / "build").mkdir(exist_ok=True)
+    (root / "build/signer.gb").write_bytes(rom)
+    print(f"build/signer.gb: {used:,} of {len(rom):,} bytes used")

@@ -1,0 +1,27 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test:
+          - test/test_parts.py
+          - test/test_text.py
+          - test/test_parse.py 40000 $RANDOM
+          - test/test_sign.py 60 $RANDOM
+          - test/test_pyboy.py   # an emulator that isn't ours
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: cc -O2 -w -o tools/gb tools/gb.c && python tools/build.py
+      - if: contains(matrix.test, 'pyboy')
+        run: pip install pyboy pillow
+      - run: python ${{ matrix.test }}
+      - if: always() && contains(matrix.test, 'pyboy')
+        uses: actions/upload-artifact@v4
+        with: { name: rom, path: build }
