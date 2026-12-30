@@ -72,7 +72,7 @@ theorem skip_reads {s : Cpu} {e : Word} (low : s.ram 0xFF80#16 = e.extractLsb' 0
     simp only [if_true]
     refine Ends.now ?_
     simp only [Skips, Cpu.hl, Cpu.bc, q, if_true]
-    refine ⟨rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩
+    refine ⟨by trivial, by trivial, ?_, by trivial, by trivial, by trivial, by trivial, by trivial⟩
     bv_decide
   simp only [Bool.false_eq_true, if_false]
   refine Ends.then (short ?_) ?_
