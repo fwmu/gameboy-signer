@@ -91,4 +91,77 @@ theorem call_getb {s : Cpu} {e : Word} (f : Fits s e) (at_ : fetch s.pc = some (
     rw [k.ram]
     exact uk x hx
 
+theorem fetchedC : fetch 0x1416#16 = some (.call 0x13F8#16) ∧ fetch 0x1419#16 = some (.ld .c .a) ∧ fetch 0x141A#16 = some (.ldN .b 0#8)
+    ∧ fetch 0x141C#16 = some (.bit7 .a) ∧ fetch 0x141E#16 = some (.retIf .z) ∧ fetch 0x141F#16 = some (.call 0x13F8#16)
+    ∧ fetch 0x1422#16 = some (.or_ .a) ∧ fetch 0x1423#16 = some (.jrIf .z 0x1F#8) ∧ fetch 0x1425#16 = some (.push .af)
+    ∧ fetch 0x1426#16 = some (.andN 0x7F#8) ∧ fetch 0x1428#16 = some (.srl .a) ∧ fetch 0x142A#16 = some (.ld .b .a)
+    ∧ fetch 0x142B#16 = some (.jrIf .c 2#8) ∧ fetch 0x142D#16 = some (.res7 .c) ∧ fetch 0x142F#16 = some (.pop .af)
+    ∧ fetch 0x1430#16 = some (.bit7 .a) ∧ fetch 0x1432#16 = some (.retIf .z) ∧ fetch 0x1433#16 = some (.push .bc)
+    ∧ fetch 0x1434#16 = some (.call 0x13F8#16) ∧ fetch 0x1437#16 = some (.pop .bc) ∧ fetch 0x1438#16 = some (.or_ .a)
+    ∧ fetch 0x1439#16 = some (.jrIf .z 9#8) ∧ fetch 0x143B#16 = some (.cpN 4#8) ∧ fetch 0x143D#16 = some (.jrIf .nc 5#8)
+    ∧ fetch 0x143F#16 = some .rrca ∧ fetch 0x1440#16 = some .rrca ∧ fetch 0x1441#16 = some (.or_ .b)
+    ∧ fetch 0x1442#16 = some (.ld .b .a) ∧ fetch 0x1443#16 = some .ret ∧ fetch 0x1444#16 = some (.ldN .b 2#8)
+    ∧ fetch 0x1446#16 = some (.jr 0xA4#8) := by decide
+
+attribute [local irreducible] fetch
+
+macro "at_" i:term : tactic => `(tactic|
+  (refine Ends.step $i (by simp only [fetchedC]) ?_
+   simp only [exec, size, Cpu.set, Cpu.get, Cpu.minus, Cpu.test, Cpu.pushed, Cpu.getPair, Cpu.setPair, BitVec.reduceAdd,
+     BitVec.reduceSignExtend]))
+
+theorem read_hi {s : Cpu} {r : Word → Byte} {sp : Word} {u v : Byte} (above : (0xC100#16).ult sp) (below : sp.ule 0xD000#16)
+    (h : ∀ x, (sp - 2).ule x → s.ram x = write (write r (sp - 1) u) (sp - 2) v x) : s.read (sp - 2 + 1) = u := by
+  have q : sp - 2 + 1 = sp - 1 := by bv_decide
+  have c1 : (sp - 1).ult 0x8000#16 = false := by bv_decide
+  have c3 : sp - 1 ≠ sp - 2 := by bv_decide
+  simp only [Cpu.read, q, c1, Bool.false_eq_true, if_false]
+  rw [h _ (by bv_decide), write_other _ _ _ _ c3, write_here _ _ _ c1]
+
+theorem read_lo {s : Cpu} {r : Word → Byte} {sp : Word} {u v : Byte} (above : (0xC100#16).ult sp) (below : sp.ule 0xD000#16)
+    (h : ∀ x, (sp - 2).ule x → s.ram x = write (write r (sp - 1) u) (sp - 2) v x) : s.read (sp - 2) = v := by
+  have c2 : (sp - 2).ult 0x8000#16 = false := by bv_decide
+  simp only [Cpu.read, c2, Bool.false_eq_true, if_false]
+  rw [h _ (by bv_decide), write_here _ _ _ c2]
+
+theorem top_kept {s t : Cpu} (k : Keeps s t) (h : t.sp = s.sp) (above : (0xC100#16).ult s.sp) (below : s.sp.ule 0xD000#16) :
+    t.top = s.top := by
+  have c1 : (s.sp + 1).ult 0x8000#16 = false := by generalize s.sp = x at *; bv_decide
+  have c2 : s.sp.ult 0x8000#16 = false := by generalize s.sp = x at *; bv_decide
+  simp only [Cpu.top, Cpu.read, h, c1, c2, Bool.false_eq_true, if_false]
+  rw [k _ (by generalize s.sp = x at *; bv_decide), k _ (by generalize s.sp = x at *; bv_decide)]
+
+/-- It ended as the rule says: the length is in bc, hl is past it, and the caller's memory is as it was; or it refused for that reason. -/
+def Reads (s : Cpu) (e : Word) (t : Cpu) : Prop :=
+  match readLen s.ram s.hl e with
+  | .no why => Refuses why t
+  | .ok n p => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.b ++ t.c = n ∧ t.hl = p ∧ Keeps s t
+
+theorem bad {s : Cpu} (p : s.pc = 0x1444#16) : Ends (Refuses 2) s := by
+  obtain ⟨a, b, c, d, e', h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
+  simp only at p
+  subst p
+  at_ (.ldN .b 2#8)
+  at_ (.jr 0xA4#8)
+  exact Ends.now ⟨rfl, rfl⟩
+
+theorem or_self_zero (x : Byte) : (x ||| x == 0) = (x == 0) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]; bv_decide
+
+/-- What holds between the parts: the same stack, and hl on the byte after those that were read. -/
+structure Mid (s t : Cpu) (at_ hl : Word) : Prop where
+  pc : t.pc = at_
+  sp : t.sp = s.sp
+  hl : t.hl = hl
+  ram : Keeps s t
+
+theorem third {s t : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (m : Mid s t 0x1433#16 (s.hl + 2)) (n0 : s.hl ≠ e)
+    (n1 : s.hl + 1 ≠ e) (hx : (s.ram s.hl).msb = true) (hy : (s.ram (s.hl + 1)).msb = true)
+    (bc : t.b ++ t.c = (s.ram s.hl &&& 0x7F).zeroExtend 16 ||| (s.ram (s.hl + 1) &&& 0x7F).zeroExtend 16 <<< 7) :
+    Ends (Reads s e) t := by
+  sorry
+
+theorem compact_reads {s : Cpu} {e : Word} (f : Fits s e) (room : (0xC110#16).ult s.sp) (p : s.pc = 0x1416#16) : Ends (Reads s e) s := by
+  sorry
+
 #print axioms call_getb
