@@ -1,5 +1,7 @@
 # Pocket Signer
 
+**[Use it in your browser](https://ratsdk.fun/gameboy/)**: send, receive, or paste any transaction and read it.
+
 A Solana transaction signer for the Game Boy Color, and so for the ModRetro Chromatic. It reads the whole transaction, shows
 every account and every byte of it, and only then signs.
 
@@ -12,29 +14,36 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - **Showing.** SOL transfers, new accounts, token transfers, approvals, burns, closes, authority changes, compute budget and memos
   in plain words. An approval or a change of owner is red. Below that, for every instruction: the program, all accounts in full with
   what may happen to them, and all the data. What it can't read, it says it can't.
-- **Not before you've seen it.** It won't sign until you have been at the end of every page.
+- **Not before you've seen it.** A plain SOL send from your own key is one screen, since the amount and the receiver are all there is to it.
+  For anything else, it won't sign until you have been at the end of every page. It never signs what doesn't ask for its key.
 - **Signing.** Ed25519 with SHA-512, in about 25 seconds, on a CPU that has no instruction to multiply.
 
 ## What doesn't yet
 
 - **It hasn't run on a real console**, only in emulators: a small one in `tools/gb.c`, and [PyBoy](https://github.com/Baekalfen/PyBoy).
-- **The transactions are built in.** Getting one in and the signature out, over the link cable, comes next.
-- **The key is a public test key** from RFC 8032. Never send anything to it. Keeping a real one needs more thought than this has had.
-- **Only the bounds check comes from Lean so far.** The rest is 8-bit assembly that is tested against a second reader and a second
-  signer, and not proven.
+- **Nothing goes in or out on a real console yet.** The web page puts a transaction into the ROM and reads the signature from the emulator's
+  memory. On a console that needs the link cable, which comes next.
+- **The key in this repository's ROM is a public test key** from RFC 8032. Never send anything to it. The web page makes its own key, in your
+  browser, and puts it in the ROM that you download from there.
+- **Nobody has audited it.** Only use it with what you can afford to lose.
+- **The reader isn't proven as a whole.** Three of its routines are. Its main loop is tested and not proven, and so are the screens and the
+  signing, which are 8-bit assembly.
+- It refuses version 1 messages.
 - An account that comes from an on-chain lookup table shows as its number, since only the chain knows its address.
 
 ## The part that Lean wrote
 
-[toly's answer](https://x.com/toly/status/2138356365295034577) was to let Lean generate the assembly. `skip` is the first piece: ten bytes
-that every length in a transaction goes through, and the place where the handwritten version had its worst bug.
+[toly's answer](https://x.com/toly/status/2138356365295034577) was to let Lean generate the assembly. All of the reader comes from it now.
 
-- `lean/Cpu.lean` is a model of the CPU that runs bytes from memory. It has the six instructions that `skip` uses.
-- `lean/Skip.lean` has the ten bytes and two theorems, for every pointer, every length and every end. If the bytes are there, it returns with
-  the pointer just past them. If they aren't, it goes to the refusal. A third shows a length that the first version let through.
-- CI has Lean print the bytes, and checks that the ROM has exactly those.
+- `lean/Reader.lean` is the reader, as a Lean program. `lean/Asm.lean` turns it into bytes, and `lake exe emit asm` writes them to
+  `src/reader.asm`. CI has Lean write them again, and fails if the ROM would get any others.
+- `lean/Sm83.lean` is a model of the CPU. It fetches and decodes those same bytes.
+- Proven for every message and every pointer into it: `getb` takes the next byte or refuses if there is none (`Getb.lean`), `compact` reads a
+  length just as the rule in `Compact.lean` says, in its shortest form only, and `skip` never goes past the end (`Skips.lean`).
+- `Proven.lean` ties the bytes in the proofs to the program in `Reader.lean`.
 
-You still have to trust that the model matches the real CPU, that memory and the code are set up as `Ready` says, and Lean, with its compiler, since `bv_decide` uses that.
+You still have to trust that the model matches the real CPU, that memory is set up as the theorems say, and Lean with its compiler,
+since `bv_decide` and `native_decide` use that.
 
 ## Try it
 
