@@ -26,6 +26,9 @@ name = "Skips"
 name = "Counts"
 
 [[lean_lib]]
+name = "Wipe"
+
+[[lean_lib]]
 name = "Proven"
 
 [[lean_exe]]

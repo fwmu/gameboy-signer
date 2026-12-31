@@ -6,7 +6,7 @@
 #include <string.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint64_t u64;
 static u8 rom[1 << 20], vram[2][8192], wram[8][4096], hram[128], oam[160], io[128], ie, bgpal[64], frame[144][160][3];
-static u8 a, f, b, c, d, e, h, l; static u16 sp, pc; static int ime, soon, halted, bank = 1, fast, line, dots, keys, divs, tim; static u64 cycles, frames; static long bad;
+static u8 a, f, b, c, d, e, h, l; static u16 sp, pc; static int ime, soon, halted, bank = 1, fast, line, dots, keys, divs, tim; static u64 cycles, frames; static long bad, saves; static char *dump;
 static u8 pad(void) { u8 v = io[0] & 0x30, k = 15; if (!(v & 16)) k &= ~(keys & 15); if (!(v & 32)) k &= ~(keys >> 4); return 0xC0 | v | (k & 15); }
 static u8 rd(u16 x) {
   if (x < 0x4000) return rom[x]; if (x < 0x8000) return rom[(x - 0x4000) + bank * 0x4000];
@@ -17,6 +17,7 @@ static u8 rd(u16 x) {
   if (x == 0xFF69) return bgpal[io[0x68] & 63]; if (x < 0xFF80) return io[x & 127]; if (x < 0xFFFF) return hram[x & 127]; return ie;
 }
 static void wr(u16 x, u8 v) {
+  if (x < 0x2000 || (x >= 0xA000 && x < 0xC000)) saves++; // it would open the cartridge's own memory, or write to it
   if (x < 0x8000) { if (x >= 0x2000 && x < 0x4000) bank = v ? v : 1; return; }
   if (x < 0xA000) { if ((io[0x41] & 3) == 3 && (io[0x40] & 128)) { bad++; return; } vram[io[0x4F] & 1][x & 8191] = v; return; }
   if (x < 0xC000) return; if (x < 0xD000) { wram[0][x & 4095] = v; return; } if (x < 0xE000) { wram[(io[0x70] & 7) ? io[0x70] & 7 : 1][x & 4095] = v; return; }
@@ -114,10 +115,11 @@ int main(int n, char **v) {
   a = 0x11; f = 0x80; e = 8; h = 0x01; l = 0x4D; sp = 0xFFFE; pc = 0x100; io[0x40] = 0x91; io[0x47] = 0xFC; memset(bgpal, 255, 64);
   for (int k = 2; k + 1 < n; k += 2) { char *q, *x = v[k + 1]; switch (v[k][1]) {
     case 'c': most = strtoull(x, 0, 10); break; case 'u': until = strtol(x, 0, 16); break; case 'k': keyplan = x; break; case 's': shot = x; break;
-    case 'v': every = strtol(x, &q, 10); movie = q + 1; break; case 'r': ra[rn] = strtol(x, &q, 16); rl[rn++] = strtol(q + 1, 0, 10); break; case 'p': pc = strtol(x, 0, 16); break;
+    case 'v': every = strtol(x, &q, 10); movie = q + 1; break; case 'r': ra[rn] = strtol(x, &q, 16); rl[rn++] = strtol(q + 1, 0, 10); break; case 'p': pc = strtol(x, 0, 16); break; case 'd': dump = x; break; case 'f': { unsigned z = strtoul(x, 0, 10); u8 *m[] = {vram[0], wram[0], hram}; int s[] = {16384, 32768, 127}; for (int i = 0; i < 3; i++) for (int j = 0; j < s[i]; j++) m[i][j] = (z = z * 1103515245u + 12345u) >> 16; break; }
     case 'w': { int at = strtol(x, &q, 16); for (q++; *q; q += 2) { char t[3] = {q[0], q[1], 0}; wr(at++, strtol(t, 0, 16)); } } } }
   u64 last = 0; int now;
   while (cycles < most && pc != until) { now = step(); tick(now); last = cycles; }
   for (int k = 0; k < rn; k++) { for (int j = 0; j < rl[k]; j++) printf("%02x", rd(ra[k] + j)); printf("\n"); }
-  fprintf(stderr, "cycles %llu frames %llu fast %d pc %04x blocked vram writes %ld\n", (unsigned long long)last, (unsigned long long)frames, fast, pc, bad); return pc == until || until < 0 ? 0 : 1;
+  if (dump) { FILE *o = fopen(dump, "wb"); fwrite(vram, 1, sizeof vram, o); fwrite(wram, 1, sizeof wram, o); fwrite(hram, 1, 127, o); u8 r[] = {a, b, c, d, e, h, l}; fwrite(r, 1, 7, o); fclose(o); }
+  fprintf(stderr, "cycles %llu frames %llu fast %d pc %04x blocked vram writes %ld save writes %ld\n", (unsigned long long)last, (unsigned long long)frames, fast, pc, bad, saves); return pc == until || until < 0 ? 0 : 1;
 }
