@@ -371,7 +371,8 @@ theorem bankPic {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Up
     exact (al.ram q (by simp only [Sig] at s; omega)).trans (u.sig q s)
 
 theorem workRound {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Upto m0 Z p m) (B : BankAt p k 0x70#8) (hk : workNo k = k)
-    (R : RangeAt (p + 4#16) 0xD000#16 0xE000#16) : Runs (Upto m0 (fun w => Z w ∨ ∃ q, w = .work k q) (p + 20#16)) m := by
+    {r : Word} (R : RangeAt r 0xD000#16 0xE000#16) (hr : p + 4#16 = r) : Runs (Upto m0 (fun w => Z w ∨ ∃ q, w = .work k q) (p + 20#16)) m := by
+  subst hr
   refine (bankWork u B hk).then fun s ⟨v, wb, _⟩ => ?_
   refine (range R (by decide) (by decide) v.pc).then fun t c => .now ⟨?_, ?_, ?_⟩
   · rw [c.pc]; bv_decide
@@ -405,7 +406,8 @@ theorem workRound {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : 
     exact v.sig q g
 
 theorem picRound {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Upto m0 Z p m) (B : BankAt p k 0x4F#8) (hk : picNo k = k)
-    (R : RangeAt (p + 4#16) 0x8000#16 0xA000#16) : Runs (Upto m0 (fun w => Z w ∨ ∃ q, w = .pic k q) (p + 20#16)) m := by
+    {r : Word} (R : RangeAt r 0x8000#16 0xA000#16) (hr : p + 4#16 = r) : Runs (Upto m0 (fun w => Z w ∨ ∃ q, w = .pic k q) (p + 20#16)) m := by
+  subst hr
   refine (bankPic u B hk).then fun s ⟨v, vb⟩ => ?_
   refine (range R (by decide) (by decide) v.pc).then fun t c => .now ⟨?_, ?_, ?_⟩
   · rw [c.pc]; bv_decide
@@ -438,35 +440,54 @@ theorem picRound {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : U
     rw [c.ram, if_neg this]
     exact v.sig q g
 
-/-- The bytes of the ROM, checked against the shapes above -/
-theorem loops : ∀ p ∈ [0x3622#16, 0x3636#16, 0x364A#16, 0x365E#16, 0x3672#16, 0x3686#16, 0x369A#16, 0x36AE#16, 0x36C2#16,
-    0x36D2#16, 0x36E2#16, 0x36F2#16],
-    fetch p = some (.xor_ .a) ∧ fetch (p + 1#16) = some .ldAtHlInc ∧ fetch (p + 2#16) = some (.ld .a .l) ∧ fetch (p + 3#16) = some (.cp .e)
-    ∧ fetch (p + 4#16) = some (.jrIf .nz 0xFA#8) ∧ fetch (p + 6#16) = some (.ld .a .h) ∧ fetch (p + 7#16) = some (.cp .d)
-    ∧ fetch (p + 8#16) = some (.jrIf .nz 0xF6#8) := by
-  decide +kernel
+/-- Whether the bytes of the ROM have the shapes above -/
+macro "rom" : tactic => `(tactic| decide +kernel)
+macro "loop!" : term => `(⟨by rom, by rom, by rom, by rom, by rom, by rom, by rom, by rom⟩)
 
-theorem heads : ∀ w ∈ [(0x3618#16, 1#8, 0x70#8, 0xD000#16, 0xE000#16), (0x362C#16, 2#8, 0x70#8, 0xD000#16, 0xE000#16),
-    (0x3640#16, 3#8, 0x70#8, 0xD000#16, 0xE000#16), (0x3654#16, 4#8, 0x70#8, 0xD000#16, 0xE000#16),
-    (0x3668#16, 5#8, 0x70#8, 0xD000#16, 0xE000#16), (0x367C#16, 6#8, 0x70#8, 0xD000#16, 0xE000#16),
-    (0x3690#16, 7#8, 0x70#8, 0xD000#16, 0xE000#16), (0x36A4#16, 1#8, 0x4F#8, 0x8000#16, 0xA000#16),
-    (0x36B8#16, 0#8, 0x4F#8, 0x8000#16, 0xA000#16)],
-    fetch w.1 = some (.ldN .a w.2.1) ∧ fetch (w.1 + 2#16) = some (.ldhTo w.2.2.1) ∧ fetch (w.1 + 4#16) = some (.ldP .hl w.2.2.2.1)
-    ∧ fetch (w.1 + 7#16) = some (.ldP .de w.2.2.2.2) := by
-  decide +kernel
+theorem LoopAt.at_ {p q : Word} (l : LoopAt p) (e : p = q) : LoopAt q := by
+  subst e
+  exact l
 
-theorem tails : fetch 0x36CC#16 = some (.ldP .hl 0xC000#16) ∧ fetch 0x36CF#16 = some (.ldP .de 0xCEC0#16)
-    ∧ fetch 0x36DC#16 = some (.ldP .hl 0xCF00#16) ∧ fetch 0x36DF#16 = some (.ldP .de 0xD000#16)
-    ∧ fetch 0x36EC#16 = some (.ldP .hl 0xFF80#16) ∧ fetch 0x36EF#16 = some (.ldP .de 0xFFFF#16)
-    ∧ fetch 0x36FC#16 = some (.ldN .a 1#8) ∧ fetch 0x36FE#16 = some (.ldhTo 0x70#8) ∧ fetch 0x3700#16 = some (.ldP .bc 0#16)
-    ∧ fetch 0x3703#16 = some (.ldP .de 0#16) ∧ fetch 0x3706#16 = some (.ldP .hl 0#16) ∧ fetch 0x3709#16 = some (.xor_ .a)
-    ∧ fetch 0x370A#16 = some (.jp 0x33F0#16) := by
-  decide +kernel
+theorem Upto.at_ {m0 m : Mach} {Z : Place → Prop} {p q : Word} (u : Upto m0 Z p m) (e : p = q) : Upto m0 Z q m := by
+  subst e
+  exact u
 
-theorem loopAt (p : Word) (h : p ∈ [0x3622#16, 0x3636#16, 0x364A#16, 0x365E#16, 0x3672#16, 0x3686#16, 0x369A#16, 0x36AE#16, 0x36C2#16,
-    0x36D2#16, 0x36E2#16, 0x36F2#16]) : LoopAt p := by
-  obtain ⟨a, b, c, d, e, f, g, i⟩ := loops p h
-  exact ⟨a, b, c, d, e, f, g, i⟩
+theorem bank0 : BankAt 0x3618#16 1#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop0 : LoopAt 0x3622#16 := loop!
+theorem range0 : RangeAt 0x361C#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop0.at_ (by decide)⟩
+theorem bank1 : BankAt 0x362C#16 2#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop1 : LoopAt 0x3636#16 := loop!
+theorem range1 : RangeAt 0x3630#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop1.at_ (by decide)⟩
+theorem bank2 : BankAt 0x3640#16 3#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop2 : LoopAt 0x364A#16 := loop!
+theorem range2 : RangeAt 0x3644#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop2.at_ (by decide)⟩
+theorem bank3 : BankAt 0x3654#16 4#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop3 : LoopAt 0x365E#16 := loop!
+theorem range3 : RangeAt 0x3658#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop3.at_ (by decide)⟩
+theorem bank4 : BankAt 0x3668#16 5#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop4 : LoopAt 0x3672#16 := loop!
+theorem range4 : RangeAt 0x366C#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop4.at_ (by decide)⟩
+theorem bank5 : BankAt 0x367C#16 6#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop5 : LoopAt 0x3686#16 := loop!
+theorem range5 : RangeAt 0x3680#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop5.at_ (by decide)⟩
+theorem bank6 : BankAt 0x3690#16 7#8 0x70#8 := ⟨by rom, by rom⟩
+theorem loop6 : LoopAt 0x369A#16 := loop!
+theorem range6 : RangeAt 0x3694#16 0xD000#16 0xE000#16 := ⟨by rom, by rom, loop6.at_ (by decide)⟩
+theorem bank7 : BankAt 0x36A4#16 1#8 0x4F#8 := ⟨by rom, by rom⟩
+theorem loop7 : LoopAt 0x36AE#16 := loop!
+theorem range7 : RangeAt 0x36A8#16 0x8000#16 0xA000#16 := ⟨by rom, by rom, loop7.at_ (by decide)⟩
+theorem bank8 : BankAt 0x36B8#16 0#8 0x4F#8 := ⟨by rom, by rom⟩
+theorem loop8 : LoopAt 0x36C2#16 := loop!
+theorem range8 : RangeAt 0x36BC#16 0x8000#16 0xA000#16 := ⟨by rom, by rom, loop8.at_ (by decide)⟩
+theorem loop9 : LoopAt 0x36D2#16 := loop!
+theorem range9 : RangeAt 0x36CC#16 0xC000#16 0xCEC0#16 := ⟨by rom, by rom, loop9.at_ (by decide)⟩
+theorem loop10 : LoopAt 0x36E2#16 := loop!
+theorem range10 : RangeAt 0x36DC#16 0xCF00#16 0xD000#16 := ⟨by rom, by rom, loop10.at_ (by decide)⟩
+theorem loop11 : LoopAt 0x36F2#16 := loop!
+theorem range11 : RangeAt 0x36EC#16 0xFF80#16 0xFFFF#16 := ⟨by rom, by rom, loop11.at_ (by decide)⟩
+theorem bankLast : BankAt 0x36FC#16 1#8 0x70#8 := ⟨by rom, by rom⟩
+theorem tail : fetch 0x3700#16 = some (.ldP .bc 0#16) ∧ fetch 0x3703#16 = some (.ldP .de 0#16)
+    ∧ fetch 0x3706#16 = some (.ldP .hl 0#16) ∧ fetch 0x3709#16 = some (.xor_ .a) ∧ fetch 0x370A#16 = some (.jp 0x33F0#16) := by rom
 
 /-- What `wipe` leaves: 0 everywhere, but for the signature. -/
 structure Wiped (m t : Mach) : Prop where
@@ -475,37 +496,39 @@ structure Wiped (m t : Mach) : Prop where
   sig : ∀ q, Sig q → t.cpu.ram q = m.cpu.ram q
   regs : t.cpu.a = 0 ∧ t.cpu.b = 0 ∧ t.cpu.c = 0 ∧ t.cpu.d = 0 ∧ t.cpu.e = 0 ∧ t.cpu.h = 0 ∧ t.cpu.l = 0
 
-macro "found" : tactic => `(tactic| (simp only [List.mem_cons, true_or, or_true]))
-
 /-- From any state at all, `wipe` ends, and leaves nothing but the signature. -/
 theorem wipe_leaves_nothing (m : Mach) (p : m.cpu.pc = wipeAt) : Runs (Wiped m) m := by
   have start : Upto m (fun _ => False) 0x3618#16 m := ⟨p, fun _ _ f => f.elim, fun _ _ => rfl⟩
-  obtain ⟨a1, a2, a3, a4⟩ := heads (0x3618#16, 1#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨b1, b2, b3, b4⟩ := heads (0x362C#16, 2#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨c1, c2, c3, c4⟩ := heads (0x3640#16, 3#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨d1, d2, d3, d4⟩ := heads (0x3654#16, 4#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨e1, e2, e3, e4⟩ := heads (0x3668#16, 5#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨f1, f2, f3, f4⟩ := heads (0x367C#16, 6#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨g1, g2, g3, g4⟩ := heads (0x3690#16, 7#8, 0x70#8, 0xD000#16, 0xE000#16) (by found)
-  obtain ⟨h1, h2, h3, h4⟩ := heads (0x36A4#16, 1#8, 0x4F#8, 0x8000#16, 0xA000#16) (by found)
-  obtain ⟨i1, i2, i3, i4⟩ := heads (0x36B8#16, 0#8, 0x4F#8, 0x8000#16, 0xA000#16) (by found)
-  obtain ⟨j1, j2, j3, j4, j5, j6, z1, z2, z3, z4, z5, z6, z7⟩ := tails
-  refine (workRound start ⟨a1, a2⟩ (by decide) ⟨a3, a4, loopAt 0x3622#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨b1, b2⟩ (by decide) ⟨b3, b4, loopAt 0x3636#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨c1, c2⟩ (by decide) ⟨c3, c4, loopAt 0x364A#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨d1, d2⟩ (by decide) ⟨d3, d4, loopAt 0x365E#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨e1, e2⟩ (by decide) ⟨e3, e4, loopAt 0x3672#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨f1, f2⟩ (by decide) ⟨f3, f4, loopAt 0x3686#16 (by found)⟩).then fun _ u => ?_
-  refine (workRound u ⟨g1, g2⟩ (by decide) ⟨g3, g4, loopAt 0x369A#16 (by found)⟩).then fun _ u => ?_
-  refine (picRound u ⟨h1, h2⟩ (by decide) ⟨h3, h4, loopAt 0x36AE#16 (by found)⟩).then fun _ u => ?_
-  refine (picRound u ⟨i1, i2⟩ (by decide) ⟨i3, i4, loopAt 0x36C2#16 (by found)⟩).then fun _ u => ?_
-  refine (plainRound u ⟨j1, j2, loopAt 0x36D2#16 (by found)⟩ (by decide) (by decide) ?_).then fun _ u => ?_
+  obtain ⟨z3, z4, z5, z6, z7⟩ := tail
+  refine (workRound start bank0 (by decide) range0 (by decide)).then fun _ u0 => ?_
+  have v0 := u0.at_ (q := 0x362C#16) (by decide)
+  refine (workRound v0 bank1 (by decide) range1 (by decide)).then fun _ u1 => ?_
+  have v1 := u1.at_ (q := 0x3640#16) (by decide)
+  refine (workRound v1 bank2 (by decide) range2 (by decide)).then fun _ u2 => ?_
+  have v2 := u2.at_ (q := 0x3654#16) (by decide)
+  refine (workRound v2 bank3 (by decide) range3 (by decide)).then fun _ u3 => ?_
+  have v3 := u3.at_ (q := 0x3668#16) (by decide)
+  refine (workRound v3 bank4 (by decide) range4 (by decide)).then fun _ u4 => ?_
+  have v4 := u4.at_ (q := 0x367C#16) (by decide)
+  refine (workRound v4 bank5 (by decide) range5 (by decide)).then fun _ u5 => ?_
+  have v5 := u5.at_ (q := 0x3690#16) (by decide)
+  refine (workRound v5 bank6 (by decide) range6 (by decide)).then fun _ u6 => ?_
+  have v6 := u6.at_ (q := 0x36A4#16) (by decide)
+  refine (picRound v6 bank7 (by decide) range7 (by decide)).then fun _ u7 => ?_
+  have v7 := u7.at_ (q := 0x36B8#16) (by decide)
+  refine (picRound v7 bank8 (by decide) range8 (by decide)).then fun _ u8 => ?_
+  have v8 := u8.at_ (q := 0x36CC#16) (by decide)
+  refine (plainRound v8 range9 (by decide) (by decide) ?_).then fun _ u9 => ?_
   · intro q; simp only [Sig, InWork, BitVec.toNat_ofNat]; omega
-  refine (plainRound u ⟨j3, j4, loopAt 0x36E2#16 (by found)⟩ (by decide) (by decide) ?_).then fun _ u => ?_
+  have v9 := u9.at_ (q := 0x36DC#16) (by decide)
+  refine (plainRound v9 range10 (by decide) (by decide) ?_).then fun _ u10 => ?_
   · intro q; simp only [Sig, InWork, BitVec.toNat_ofNat]; omega
-  refine (plainRound u ⟨j5, j6, loopAt 0x36F2#16 (by found)⟩ (by decide) (by decide) ?_).then fun _ u => ?_
+  have v10 := u10.at_ (q := 0x36EC#16) (by decide)
+  refine (plainRound v10 range11 (by decide) (by decide) ?_).then fun _ u11 => ?_
   · intro q; simp only [Sig, InWork, BitVec.toNat_ofNat]; omega
-  refine (bankWork u ⟨z1, z2⟩ (by decide)).then fun t ⟨u, _, _⟩ => ?_
+  have v11 := u11.at_ (q := 0x36FC#16) (by decide)
+  refine (bankWork v11 bankLast (by decide)).then fun t ⟨u', _, _⟩ => ?_
+  have u := u'.at_ (q := 0x3700#16) (by decide)
   obtain ⟨⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc, ram⟩, work, pics, wb, vb⟩ := t
   have hp : pc = 0x3700#16 := u.pc
   subst hp
