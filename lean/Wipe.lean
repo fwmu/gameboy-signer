@@ -128,7 +128,7 @@ theorem once {p : Word} (L : LoopAt p) {m : Mach} (hp : m.cpu.pc = p) : Runs (On
   tidy
   refine Runs.go _ (pc + 6#16) L.f4 (by pc) ?_
   tidy
-  by_cases k : (h ++ l + 1).extractLsb' 0 8 = e
+  by_cases k : ((h ++ l : Word) + 1).extractLsb' 0 8 = e
   · simp only [k, decide_true, Bool.not_true, Bool.false_eq_true, if_false]
     refine Runs.go _ (pc + 7#16) L.f6 (by pc) ?_
     tidy
@@ -136,16 +136,16 @@ theorem once {p : Word} (L : LoopAt p) {m : Mach} (hp : m.cpu.pc = p) : Runs (On
     tidy
     refine Runs.go _ (pc + 10#16) L.f8 (by pc) ?_
     tidy
-    by_cases j : (h ++ l + 1).extractLsb' 8 8 = d
-    · have z : h ++ l + 1 = d ++ e := by bv_decide
+    by_cases j : ((h ++ l : Word) + 1).extractLsb' 8 8 = d
+    · have z : (h ++ l : Word) + 1 = (d ++ e : Word) := by bv_decide
       refine .now ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, ?_⟩
       · simp only [Cpu.hl]; bv_decide
       · simp [Cpu.hl, j, z]
-    · have z : h ++ l + 1 ≠ d ++ e := by intro z; apply j; bv_decide
+    · have z : (h ++ l : Word) + 1 ≠ (d ++ e : Word) := by intro z; apply j; bv_decide
       refine .now ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, ?_⟩
       · simp only [Cpu.hl]; bv_decide
       · simp only [Cpu.hl, j, z, decide_false, Bool.not_false, if_true, if_false]; bv_decide
-  · have z : h ++ l + 1 ≠ d ++ e := by intro z; apply k; bv_decide
+  · have z : (h ++ l : Word) + 1 ≠ (d ++ e : Word) := by intro z; apply k; bv_decide
     refine .now ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, ?_⟩
     · simp only [Cpu.hl]; bv_decide
     · simp only [Cpu.hl, k, z, decide_false, Bool.not_false, if_true, if_false]; bv_decide
@@ -165,8 +165,8 @@ theorem clears {p : Word} (L : LoopAt p) (y : Word) : ∀ (n : Nat) (m : Mach) (
     refine (once L hp).then fun t o => ?_
     have big := y.isLt
     have up : (x + 1).toNat = x.toNat + 1 := by
-      rw [BitVec.toNat_add]
-      simp only [BitVec.toNat_ofNat]
+      have one : (1 : Word).toNat = 1 := rfl
+      rw [BitVec.toNat_add, one]
       omega
     have r := o.ram
     have pcs := o.pc
@@ -178,23 +178,27 @@ theorem clears {p : Word} (L : LoopAt p) (y : Word) : ∀ (n : Nat) (m : Mach) (
       rw [r, write_at _ _ _ low]
       have yn : y.toNat = x.toNat + 1 := by rw [← stop, up]
       by_cases eq : q = x
-      · subst eq
-        rw [if_pos rfl, if_pos ⟨Nat.le_refl _, lt⟩]
+      · have a : x.toNat ≤ q.toNat ∧ q.toNat < y.toNat := by rw [eq]; exact ⟨Nat.le_refl _, lt⟩
+        rw [if_pos eq, if_pos a]
       · have ne : q.toNat ≠ x.toNat := fun k => eq (BitVec.eq_of_toNat_eq k)
-        rw [if_neg eq, if_neg (by omega)]
+        have a : ¬ (x.toNat ≤ q.toNat ∧ q.toNat < y.toNat) := by omega
+        rw [if_neg eq, if_neg a]
     · rw [if_neg stop] at pcs
       have ne : (x + 1).toNat ≠ y.toNat := fun k => stop (BitVec.eq_of_toNat_eq k)
       refine (ih t (x + 1) (by omega) (by omega) (by omega) pcs (by rw [o.hl, hx]) (by rw [o.de, hy])).then fun u c => ?_
       refine .now ⟨⟨by rw [c.work, o.work], by rw [c.pics, o.pics], by rw [c.wb, o.wb], by rw [c.vb, o.vb]⟩, fun q => ?_, c.pc⟩
       rw [c.ram q, r, write_at _ _ _ low]
       by_cases eq : q = x
-      · subst eq
-        rw [if_pos rfl, if_pos ⟨Nat.le_refl _, lt⟩, if_neg (by omega)]
+      · have a : x.toNat ≤ q.toNat ∧ q.toNat < y.toNat := by rw [eq]; exact ⟨Nat.le_refl _, lt⟩
+        have b : ¬ ((x + 1).toNat ≤ q.toNat ∧ q.toNat < y.toNat) := by rw [eq]; omega
+        rw [if_neg b, if_pos eq, if_pos a]
       · have ne : q.toNat ≠ x.toNat := fun k => eq (BitVec.eq_of_toNat_eq k)
         rw [if_neg eq]
         by_cases k : x.toNat ≤ q.toNat ∧ q.toNat < y.toNat
-        · rw [if_pos k, if_pos (by omega)]
-        · rw [if_neg k, if_neg (by omega)]
+        · have b : (x + 1).toNat ≤ q.toNat ∧ q.toNat < y.toNat := by omega
+          rw [if_pos k, if_pos b]
+        · have b : ¬ ((x + 1).toNat ≤ q.toNat ∧ q.toNat < y.toNat) := by omega
+          rw [if_neg k, if_neg b]
 
 /-- Somewhere that a byte can be: at an address that is always the same memory, or in a bank -/
 inductive Place
@@ -335,7 +339,7 @@ theorem bankWork {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : U
   refine Runs.go _ (pc + 2#16) B.h0 (by pc) ?_
   simp only [exec, Mach.swap, Cpu.set]
   refine Runs.go _ (pc + 4#16) B.h2 (by pc) ?_
-  simp only [exec, Mach.swap, if_true, hk]
+  simp only [exec, Mach.swap, if_pos (show (0x70#8 : Byte) = (0x70 : Byte) from rfl), hk]
   have al : Alike ⟨⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc, ram⟩, work, pics, wb, vb⟩
       ⟨⟨k, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc + 4#16, write ram (0xFF#8 ++ 0x70#8) k⟩, work, pics, wb, vb⟩ :=
     ⟨⟨rfl, rfl, rfl, rfl⟩, fun q o => io_ram ram 0x70#8 k (by decide) q o⟩
@@ -357,7 +361,7 @@ theorem bankPic {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Up
   simp only [exec, Mach.swap, Cpu.set]
   refine Runs.go _ (pc + 4#16) B.h2 (by pc) ?_
   have ne : ¬ (0x4F#8 = (0x70 : Byte)) := by decide
-  simp only [exec, Mach.swap, if_neg ne, if_true, hk]
+  simp only [exec, Mach.swap, if_neg ne, if_pos (show (0x4F#8 : Byte) = (0x4F : Byte) from rfl), hk]
   have al : Alike ⟨⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc, ram⟩, work, pics, wb, vb⟩
       ⟨⟨k, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc + 4#16, write ram (0xFF#8 ++ 0x4F#8) k⟩, work, pics, wb, vb⟩ :=
     ⟨⟨rfl, rfl, rfl, rfl⟩, fun q o => io_ram ram 0x4F#8 k (by decide) q o⟩
