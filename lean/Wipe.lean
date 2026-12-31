@@ -45,11 +45,12 @@ def swap (m : Mach) : Instr → Mach
   | .ldhTo n => if n = 0x70 then m.toWork (workNo m.cpu.a) else if n = 0x4F then m.toPic (picNo m.cpu.a) else m
   | _ => m
 
-/-- One instruction. -/
-def step (m : Mach) : Mach :=
-  match fetch m.cpu.pc with
+def act (m : Mach) : Option Instr → Mach
   | some i => swap { m with cpu := exec { m.cpu with pc := m.cpu.pc + size i } i } i
   | none => m
+
+/-- One instruction. -/
+def step (m : Mach) : Mach := act m (fetch m.cpu.pc)
 
 end Mach
 
@@ -65,12 +66,8 @@ theorem Runs.then {P Q : Mach → Prop} {m : Mach} (h : Runs Q m) (k : ∀ t, Q 
 theorem Runs.go {P : Mach → Prop} {m : Mach} (i : Instr) (p : Word) (f : fetch m.cpu.pc = some i) (e : m.cpu.pc + size i = p)
     (h : Runs P (Mach.swap { m with cpu := exec { m.cpu with pc := p } i } i)) : Runs P m := by
   subst e
-  refine .next ?_
-  have : m.step = Mach.swap { m with cpu := exec { m.cpu with pc := m.cpu.pc + size i } i } i := by
-    unfold Mach.step
-    rw [f]
-  rw [this]
-  exact h
+  have k : m.step = _ := congrArg (Mach.act m) f
+  exact .next (k ▸ h)
 
 attribute [local irreducible] fetch
 
@@ -140,7 +137,9 @@ theorem once {p : Word} (L : LoopAt p) {m : Mach} (hp : m.cpu.pc = p) : Runs (On
     · have z : (h ++ l : Word) + 1 = (d ++ e : Word) := by bv_decide
       refine .now ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, ?_⟩
       · simp only [Cpu.hl]; bv_decide
-      · simp [Cpu.hl, j, z]
+      · refine (if_neg ?_).trans (if_pos z).symm
+        simp only [j, decide_true, Bool.not_true]
+        exact Bool.false_ne_true
     · have z : (h ++ l : Word) + 1 ≠ (d ++ e : Word) := by intro z; apply j; bv_decide
       refine .now ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_, rfl, ?_⟩
       · simp only [Cpu.hl]; bv_decide
@@ -348,8 +347,7 @@ theorem bankWork {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : U
     exact u.zero x r z
   · have o : ¬ InWork q := by simp only [Sig, InWork] at *; omega
     simp only [Mach.toWork, if_neg o]
-    rw [al.ram q (by simp only [Sig] at s; omega)]
-    exact u.sig q s
+    exact (al.ram q (by simp only [Sig] at s; omega)).trans (u.sig q s)
 
 theorem bankPic {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Upto m0 Z p m) (B : BankAt p k 0x4F#8) (hk : picNo k = k) :
     Runs (fun t => Upto m0 Z (p + 4#16) t ∧ t.vb = k) m := by
@@ -370,8 +368,7 @@ theorem bankPic {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Up
     exact u.zero x r z
   · have o : ¬ InPic q := by simp only [Sig, InPic] at *; omega
     simp only [Mach.toPic, if_neg o]
-    rw [al.ram q (by simp only [Sig] at s; omega)]
-    exact u.sig q s
+    exact (al.ram q (by simp only [Sig] at s; omega)).trans (u.sig q s)
 
 theorem workRound {m0 m : Mach} {Z : Place → Prop} {p : Word} {k : Byte} (u : Upto m0 Z p m) (B : BankAt p k 0x70#8) (hk : workNo k = k)
     (R : RangeAt (p + 4#16) 0xD000#16 0xE000#16) : Runs (Upto m0 (fun w => Z w ∨ ∃ q, w = .work k q) (p + 20#16)) m := by
@@ -447,8 +444,7 @@ theorem loops : ∀ p ∈ [0x3622#16, 0x3636#16, 0x364A#16, 0x365E#16, 0x3672#16
     fetch p = some (.xor_ .a) ∧ fetch (p + 1#16) = some .ldAtHlInc ∧ fetch (p + 2#16) = some (.ld .a .l) ∧ fetch (p + 3#16) = some (.cp .e)
     ∧ fetch (p + 4#16) = some (.jrIf .nz 0xFA#8) ∧ fetch (p + 6#16) = some (.ld .a .h) ∧ fetch (p + 7#16) = some (.cp .d)
     ∧ fetch (p + 8#16) = some (.jrIf .nz 0xF6#8) := by
-  unfold fetch
-  decide
+  decide +kernel
 
 theorem heads : ∀ w ∈ [(0x3618#16, 1#8, 0x70#8, 0xD000#16, 0xE000#16), (0x362C#16, 2#8, 0x70#8, 0xD000#16, 0xE000#16),
     (0x3640#16, 3#8, 0x70#8, 0xD000#16, 0xE000#16), (0x3654#16, 4#8, 0x70#8, 0xD000#16, 0xE000#16),
@@ -457,8 +453,7 @@ theorem heads : ∀ w ∈ [(0x3618#16, 1#8, 0x70#8, 0xD000#16, 0xE000#16), (0x36
     (0x36B8#16, 0#8, 0x4F#8, 0x8000#16, 0xA000#16)],
     fetch w.1 = some (.ldN .a w.2.1) ∧ fetch (w.1 + 2#16) = some (.ldhTo w.2.2.1) ∧ fetch (w.1 + 4#16) = some (.ldP .hl w.2.2.2.1)
     ∧ fetch (w.1 + 7#16) = some (.ldP .de w.2.2.2.2) := by
-  unfold fetch
-  decide
+  decide +kernel
 
 theorem tails : fetch 0x36CC#16 = some (.ldP .hl 0xC000#16) ∧ fetch 0x36CF#16 = some (.ldP .de 0xCEC0#16)
     ∧ fetch 0x36DC#16 = some (.ldP .hl 0xCF00#16) ∧ fetch 0x36DF#16 = some (.ldP .de 0xD000#16)
@@ -466,8 +461,7 @@ theorem tails : fetch 0x36CC#16 = some (.ldP .hl 0xC000#16) ∧ fetch 0x36CF#16 
     ∧ fetch 0x36FC#16 = some (.ldN .a 1#8) ∧ fetch 0x36FE#16 = some (.ldhTo 0x70#8) ∧ fetch 0x3700#16 = some (.ldP .bc 0#16)
     ∧ fetch 0x3703#16 = some (.ldP .de 0#16) ∧ fetch 0x3706#16 = some (.ldP .hl 0#16) ∧ fetch 0x3709#16 = some (.xor_ .a)
     ∧ fetch 0x370A#16 = some (.jp 0x33F0#16) := by
-  unfold fetch
-  decide
+  decide +kernel
 
 theorem loopAt (p : Word) (h : p ∈ [0x3622#16, 0x3636#16, 0x364A#16, 0x365E#16, 0x3672#16, 0x3686#16, 0x369A#16, 0x36AE#16, 0x36C2#16,
     0x36D2#16, 0x36E2#16, 0x36F2#16]) : LoopAt p := by
@@ -515,15 +509,15 @@ theorem wipe_leaves_nothing (m : Mach) (p : m.cpu.pc = wipeAt) : Runs (Wiped m) 
   obtain ⟨⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc, ram⟩, work, pics, wb, vb⟩ := t
   have hp : pc = 0x3700#16 := u.pc
   subst hp
-  refine Runs.go _ 0x3703#16 z3 (by decide) ?_
+  refine Runs.go _ 0x3703#16 z3 (by pc) ?_
   simp only [exec, Mach.swap, Cpu.setPair]
-  refine Runs.go _ 0x3706#16 z4 (by decide) ?_
+  refine Runs.go _ 0x3706#16 z4 (by pc) ?_
   simp only [exec, Mach.swap, Cpu.setPair]
-  refine Runs.go _ 0x3709#16 z5 (by decide) ?_
+  refine Runs.go _ 0x3709#16 z5 (by pc) ?_
   simp only [exec, Mach.swap, Cpu.setPair]
-  refine Runs.go _ 0x370A#16 z6 (by decide) ?_
+  refine Runs.go _ 0x370A#16 z6 (by pc) ?_
   simp only [exec, Mach.swap, Cpu.get, BitVec.xor_self]
-  refine Runs.go _ 0x370D#16 z7 (by decide) ?_
+  refine Runs.go _ 0x370D#16 z7 (by pc) ?_
   simp only [exec, Mach.swap]
   refine .now ⟨rfl, ?_, u.sig, ⟨rfl, by decide, by decide, by decide, by decide, by decide, by decide⟩⟩
   intro x r s
