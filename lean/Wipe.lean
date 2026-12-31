@@ -542,7 +542,9 @@ theorem wipe_leaves_nothing (m : Mach) (p : m.cpu.pc = wipeAt) : Runs (Wiped m) 
   simp only [exec, Mach.swap, Cpu.get, BitVec.xor_self]
   refine Runs.go _ 0x370D#16 z7 (by pc) ?_
   simp only [exec, Mach.swap]
-  refine .now ⟨rfl, ?_, u.sig, ⟨rfl, by decide, by decide, by decide, by decide, by decide, by decide⟩⟩
+  have hi : highOf 0#16 = (0 : Byte) := by decide
+  have lo : lowOf 0#16 = (0 : Byte) := by decide
+  refine .now ⟨rfl, ?_, u.sig, ⟨rfl, hi, lo, hi, lo, hi, lo⟩⟩
   intro x r s
   have all := u.zero x r
   have keep : ∀ v : Byte, Mach.holds ⟨⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, 0x3700#16, ram⟩, work, pics, wb, vb⟩ x = v →
