@@ -14,6 +14,10 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - **Showing.** SOL transfers, new accounts, token transfers, approvals, burns, closes, authority changes, compute budget and memos
   in plain words. An approval or a change of owner is red. Below that, for every instruction: the program, all accounts in full with
   what may happen to them, and all the data. What it can't read, it says it can't.
+- **Votes in a multisig.** When you approve a [Squads](https://squads.so) proposal, you sign its address, and nothing in the transaction says
+  what it does. So the screen says: *It doesn't say what the proposal does, and nothing here checks it.* If the transaction also carries the
+  proposal and has [Seen](https://github.com/fwmu/rat-sdk/tree/main/seen) compare it with the one on chain, the screen shows what the proposal
+  does ("Send 5 SOL", from and to), and the vote only counts if that is true. It knows proposals that send SOL once. Any others it shows as bytes.
 - **Not before you've seen it.** A plain SOL send from your own key is one screen, since the amount and the receiver are all there is to it.
   For anything else, it won't sign until you have been at the end of every page. It never signs what doesn't ask for its key.
 - **Signing.** Ed25519 with SHA-512, in about 25 seconds, on a CPU that has no instruction to multiply.
@@ -26,7 +30,7 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - **The key in this repository's ROM is a public test key** from RFC 8032. Never send anything to it. The web page makes its own key, in your
   browser, and puts it in the ROM that you download from there.
 - **Nobody has audited it.** Only use it with what you can afford to lose.
-- **The reader isn't proven as a whole.** Its five routines are. Its main loop is tested and not proven, and so are the screens and the
+- **The reader isn't proven as a whole.** Its six routines are. Its main loop is tested and not proven, and so are the screens and the
   signing, which are 8-bit assembly.
 - It refuses version 1 messages.
 - An account that comes from an on-chain lookup table shows as its number, since only the chain knows its address.
@@ -41,6 +45,8 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - Proven for every message and every pointer into it: `getb` takes the next byte or refuses if there is none (`Getb.lean`), `compact` reads a
   length just as the rule in `Compact.lean` says, in its shortest form only, `skip` never goes past the end (`Skips.lean`),
   and `count` and `times32` add up without going round (`Counts.lean`).
+- `fits` answers whether a multisig proposal is a plain SOL payment. `Fits.lean` proves that it says yes exactly when every fixed byte is the one
+  in `sendForm`, a list in `Reader.lean` that you can read in a minute. Only then does the screen say "Send".
 - `Proven.lean` ties the bytes in the proofs to the program in `Reader.lean`.
 
 You still have to trust that the model matches the real CPU, that memory is set up as the theorems say, and Lean with its compiler,
@@ -56,6 +62,7 @@ python3 tools/build.py            # build/signer.gb, for any Game Boy Color emul
 python3 test/test_parse.py        # the same answer as tools/solana.py on thousands of good and spoiled messages
 python3 test/test_sign.py         # all 64 bytes the same as the reference in test/ed25519.py
 python3 test/test_parts.py        # SHA-512 and the reduction modulo L
+python3 test/test_multisig.py     # votes in Squads, and proposals with every fixed byte spoiled
 python3 test/test_text.py         # addresses, amounts, and that each page shows all of its instruction
 ```
 
