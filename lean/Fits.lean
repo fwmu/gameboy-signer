@@ -197,9 +197,21 @@ theorem like_iff (m : Word → Byte) : ∀ (n : Nat) (t p : Word), Like m n t p 
       exact this
 
 /-- The form in the ROM is `sendForm`. -/
-theorem form_there : ∀ i : Fin 221, (sendformAt + BitVec.ofNat 16 (2 * i.1)).ult 0x8000#16 = true ∧ (sendformAt + BitVec.ofNat 16 (2 * i.1 + 1)).ult 0x8000#16 = true
-    ∧ romAt (sendformAt + BitVec.ofNat 16 (2 * i.1)) = (match Reader.sendForm[i.1]! with | none => 1 | some _ => 0)
-    ∧ (Reader.sendForm[i.1]!).all (fun v => romAt (sendformAt + BitVec.ofNat 16 (2 * i.1 + 1)) == v) = true := by native_decide
+theorem form_there : ∀ i < 221, (sendformAt + BitVec.ofNat 16 (2 * i)).ult 0x8000#16 = true ∧ (sendformAt + BitVec.ofNat 16 (2 * i + 1)).ult 0x8000#16 = true
+    ∧ romAt (sendformAt + BitVec.ofNat 16 (2 * i)) = (match Reader.sendForm[i]! with | none => 1 | some _ => 0)
+    ∧ (Reader.sendForm[i]!).all (fun v => romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) == v) = true := by native_decide
+
+/-- One place of the form: 0 and a byte asks for that byte, and 1 for nothing. -/
+theorem place (f : Option Byte) (x y z : Byte) (k : x = (match f with | none => 1 | some _ => 0)) (w : f.all (fun v => y == v) = true) :
+    (x ≠ 0 ∨ y = z) ↔ ∀ v, f = some v → z = v := by
+  subst k
+  cases f with
+  | none => simp
+  | some v =>
+    have e : y = v := eq_of_beq w
+    subst e
+    simp only [ne_eq, not_true_eq_false, false_or, Option.some.injEq, forall_eq']
+    exact eq_comm
 
 theorem form_long : Reader.sendForm.length = 221 := by decide +kernel
 
@@ -208,17 +220,10 @@ theorem like_form (m : Word → Byte) (p : Word) : Like m 221 sendformAt p = tru
     ∀ i < 221, ∀ v, Reader.sendForm[i]! = some v → look m (p + BitVec.ofNat 16 i) = v := by
   rw [like_iff]
   refine forall_congr' fun i => forall_congr' fun hi => ?_
-  obtain ⟨u0, u1, k, w⟩ := form_there ⟨i, hi⟩
-  have l0 : look m (sendformAt + BitVec.ofNat 16 (2 * i)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i)) := if_pos u0
-  have l1 : look m (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) := if_pos u1
-  rw [l0, l1, k]
-  generalize Reader.sendForm[i]! = f at w ⊢
-  cases f with
-  | none => simp
-  | some v =>
-    have e : romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = v := eq_of_beq w
-    simp only [ne_eq, not_true_eq_false, false_or, Option.some.injEq, forall_eq', e]
-    exact eq_comm
+  obtain ⟨u0, u1, k, w⟩ := form_there i hi
+  rw [show look m (sendformAt + BitVec.ofNat 16 (2 * i)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i)) from if_pos u0,
+    show look m (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) from if_pos u1]
+  exact place _ _ _ _ k w
 
 /-- **The signer's question and its answer.** Called with the form and 221, `fits` comes back with z exactly when every byte at hl that the form
 fixes is the byte that it says. `Reader.sendForm` is the form, and it is short enough to read. -/
