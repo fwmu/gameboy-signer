@@ -29,8 +29,8 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 ## What doesn't yet
 
 - **It hasn't run on a real console**, only in emulators: a small one in `tools/gb.c`, and [PyBoy](https://github.com/Baekalfen/PyBoy).
-- **The cable hasn't been tried with a real one.** The other side has to give the clock, which a microcontroller can do. There is no program
-  for one here yet.
+- **The cable hasn't been tried with a real one.** `pico/` has the program for a Raspberry Pi Pico that goes in between, and how to wire it.
+  It is tested against a model of the link port only.
 - **The key in this repository's ROM is a public test key** from RFC 8032. Never send anything to it. The web page makes its own key, in your
   browser, and puts it in the ROM that you download from there.
 - **Nobody has audited it.** Only use it with what you can afford to lose.

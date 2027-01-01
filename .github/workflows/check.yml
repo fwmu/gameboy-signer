@@ -17,6 +17,8 @@ jobs:
           - test/test_words.py $RANDOM
           - test/web.py
           - test/test_cable.mjs
+          - test/test_serial.mjs
+          - test/test_pico.py
           - test/test_pyboy.py   # an emulator that isn't ours
     steps:
       - uses: actions/checkout@v4
