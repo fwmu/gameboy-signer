@@ -402,7 +402,30 @@ def sendForm : List (Option Byte) :=
 def formBytes : List Byte := sendForm.flatMap fun x => match x with | none => [1, 0] | some v => [0, v]
 def form : List Line := [.label "sendform", .db formBytes]
 
+/-- Sets the bytes from `from_` up to `to` to 0. It uses no stack, since the stack is part of what gets cleared. -/
+def clear (name : String) (from_ to : Word) : List Line := [
+    .i (.ldP .hl from_),
+    .i (.ldP .de to),
+  .label name,
+    .i (.xor_ .a),
+    .i .ldAtHlInc,
+    .i (.ld .a .l),
+    .i (.cp .e),
+    .jr (some .nz) name,
+    .i (.ld .a .h),
+    .i (.cp .d),
+    .jr (some .nz) name]
+
+/-- Clears all memory but the signature, and every register. It doesn't come back: it goes on at $33F0, with an empty stack.
+The screen must be off, or its memory can't be written. See Wipe.lean for the proof. -/
+def wipe : List Line :=
+  [.label "wipe"]
+  ++ [1, 2, 3, 4, 5, 6, 7].flatMap (fun k : Nat => [.i (.ldN .a (BitVec.ofNat 8 k)), .i (.ldhTo 0x70)] ++ clear s!"wipe.work{k}" 0xD000 0xE000)
+  ++ [1, 0].flatMap (fun k : Nat => [.i (.ldN .a (BitVec.ofNat 8 k)), .i (.ldhTo 0x4F)] ++ clear s!"wipe.picture{k}" 0x8000 0xA000)
+  ++ clear "wipe.low" 0xC000 0xCEC0 ++ clear "wipe.mid" 0xCF00 0xD000 ++ clear "wipe.high" 0xFF80 0xFFFF
+  ++ [.i (.ldN .a 1), .i (.ldhTo 0x70), .i (.ldP .bc 0), .i (.ldP .de 0), .i (.ldP .hl 0), .i (.xor_ .a), .i (.jp 0x33F0)]
+
 def program : List Line :=
-  fail ++ getb ++ skip ++ compact ++ times32 ++ count ++ parse ++ fits ++ form
+  fail ++ getb ++ skip ++ compact ++ times32 ++ count ++ parse ++ wipe ++ fits ++ form
 
 end Reader

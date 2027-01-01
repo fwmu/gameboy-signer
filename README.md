@@ -35,6 +35,31 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
 - It refuses version 1 messages.
 - An account that comes from an on-chain lookup table shows as its number, since only the chain knows its address.
 
+## A key that is never stored
+
+[toly's next idea](https://x.com/toly/status/2138718781224657150) was to keep the key out of the console's memory for good, with a proof.
+`build/never-stored.gb` does that.
+
+1. The ROM has only your public key. There is no secret in it to steal.
+2. You read the transaction first, and then type your 12 words with the buttons.
+3. It works out the public key of those words. If that isn't the one in the ROM, it signs nothing.
+4. It signs. Then `wipe` sets the memory to 0, and only the 64 bytes of the signature stay. Stopping halfway does the same.
+
+`wipe` is written in Lean, and `lean/Wipe.lean` proves what it leaves, for **any** state of the memory and registers before it: all 7 + 1 banks of
+working memory, both banks of screen memory (the words were on the screen), the high memory and the stack are 0, and so is every register.
+So it doesn't matter what the signing code left behind, which isn't proven itself.
+
+What is tested and not proven: that nothing writes to the cartridge's save memory. The header asks for a cartridge without any, and
+`test/test_words.py` counts the writes to it from the first button to the signature: 0.
+
+What it doesn't do:
+
+- **These aren't the words of another wallet.** BIP39 hashes them 2,048 times, which would take this CPU about 26 minutes. Here it is
+  SHA-512 once, so the words must be random. 12 random ones from the list are 132 bits.
+- While you type and sign, for a few minutes, the key is in memory. Someone who can read the memory at that moment has it.
+- The model takes it that the screen is off, which the code before `wipe` sees to, and that no interrupt comes, since they are off.
+- The words in this repository's ROM are public test words. Never send anything to them.
+
 ## The part that Lean wrote
 
 [toly's answer](https://x.com/toly/status/2138356365295034577) was to let Lean generate the assembly. All of the reader comes from it now.
@@ -61,6 +86,7 @@ cc -O2 -w -o tools/gb tools/gb.c
 python3 tools/build.py            # build/signer.gb, for any Game Boy Color emulator
 python3 test/test_parse.py        # the same answer as tools/solana.py on thousands of good and spoiled messages
 python3 test/test_sign.py         # all 64 bytes the same as the reference in test/ed25519.py
+python3 test/test_words.py        # types 12 words, signs, and looks through all memory for what is left
 python3 test/test_parts.py        # SHA-512 and the reduction modulo L
 python3 test/test_multisig.py     # votes in Squads, and proposals with every fixed byte spoiled
 python3 test/test_text.py         # addresses, amounts, and that each page shows all of its instruction

@@ -10,7 +10,7 @@ check:
   ld b, 221
   call fits
   jr nz, .unread
-  ld hl, TCHECK
+  ld hl, TGOON
   call puts
   call data
   ld de, 72
@@ -109,7 +109,7 @@ squads:
 APPROVE: db 144,37,164,136,188,216,42,248,0
 
 ; ---- words ----
-TCHECK: db 3, "GO ON ONLY IF", 10, "PROPOSAL ", 1, 0
+TGOON: db 3, "GO ON ONLY IF", 10, "PROPOSAL ", 1, 0
 TDOES: db 10, 3, "DOES THIS: SEND", 10, 1, 0
 TUNREAD: db 4, "A proposal, but I", 10, "can't read this one.", "Don't approve it", 10, "unless you can.", 10, 10, 0
 TVOTE: db 3, "APPROVE A PROPOSAL", 10, 0

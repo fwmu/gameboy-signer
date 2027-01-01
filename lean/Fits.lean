@@ -16,11 +16,11 @@ def Like (m : Word → Byte) : Nat → Word → Word → Bool
   | 0, _, _ => true
   | n + 1, t, p => (look m t != 0 || look m (t + 1) == look m p) && Like m n (t + 2) (p + 1)
 
-theorem fetchedF : fetch 0x3618#16 = some .ldADe ∧ fetch 0x3619#16 = some (.incP .de) ∧ fetch 0x361A#16 = some (.or_ .a)
-    ∧ fetch 0x361B#16 = some (.jrIf .nz 7#8) ∧ fetch 0x361D#16 = some .ldADe ∧ fetch 0x361E#16 = some (.ld .c .a)
-    ∧ fetch 0x361F#16 = some .ldHlInc ∧ fetch 0x3620#16 = some (.cp .c) ∧ fetch 0x3621#16 = some (.retIf .nz)
-    ∧ fetch 0x3622#16 = some (.jr 1#8) ∧ fetch 0x3624#16 = some .ldHlInc ∧ fetch 0x3625#16 = some (.incP .de)
-    ∧ fetch 0x3626#16 = some (.dec .b) ∧ fetch 0x3627#16 = some (.jrIf .nz 0xEF#8) ∧ fetch 0x3629#16 = some .ret := by decide +kernel
+theorem fetchedF : fetch 0x370D#16 = some .ldADe ∧ fetch 0x370E#16 = some (.incP .de) ∧ fetch 0x370F#16 = some (.or_ .a)
+    ∧ fetch 0x3710#16 = some (.jrIf .nz 7#8) ∧ fetch 0x3712#16 = some .ldADe ∧ fetch 0x3713#16 = some (.ld .c .a)
+    ∧ fetch 0x3714#16 = some .ldHlInc ∧ fetch 0x3715#16 = some (.cp .c) ∧ fetch 0x3716#16 = some (.retIf .nz)
+    ∧ fetch 0x3717#16 = some (.jr 1#8) ∧ fetch 0x3719#16 = some .ldHlInc ∧ fetch 0x371A#16 = some (.incP .de)
+    ∧ fetch 0x371B#16 = some (.dec .b) ∧ fetch 0x371C#16 = some (.jrIf .nz 0xEF#8) ∧ fetch 0x371E#16 = some .ret := by decide +kernel
 
 attribute [local irreducible] fetch
 
@@ -36,7 +36,7 @@ macro "fi" i:term : tactic => `(tactic|
 def Turn (s t : Cpu) : Prop :=
   t.ram = s.ram ∧
   if look s.ram s.de != 0 || look s.ram (s.de + 1) == look s.ram s.hl then
-    t.pc = 0x3627#16 ∧ t.sp = s.sp ∧ t.b = s.b - 1 ∧ t.fz = (s.b - 1 == 0) ∧ t.de = s.de + 2 ∧ t.hl = s.hl + 1
+    t.pc = 0x371C#16 ∧ t.sp = s.sp ∧ t.b = s.b - 1 ∧ t.fz = (s.b - 1 == 0) ∧ t.de = s.de + 2 ∧ t.hl = s.hl + 1
   else t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.fz = false
 
 theorem two (w : Word) : w + 1 + 1 = w + 2 := by rw [BitVec.add_assoc]; rfl
@@ -50,7 +50,7 @@ theorem equal_minus (x y : Byte) : (x - y - BitVec.zeroExtend 8 (BitVec.ofBool f
   · bv_decide
   · bv_decide
 
-theorem turn {s : Cpu} (p : s.pc = 0x3618#16) : Ends (Turn s) s := by
+theorem turn {s : Cpu} (p : s.pc = 0x370D#16) : Ends (Turn s) s := by
   obtain ⟨a, b, c, d, e, h, l, fz, fn, fh, fc, sp, pc, ram⟩ := s
   simp only at p
   subst p
@@ -102,7 +102,7 @@ def Tells (s : Cpu) (n : Nat) (t : Cpu) : Prop :=
 theorem top_same {s t : Cpu} (sp : t.sp = s.sp) (ram : t.ram = s.ram) : t.top = s.top := by
   simp only [Cpu.top, Cpu.read, sp, ram]
 
-theorem fits_tells : ∀ (n : Nat) (s : Cpu), s.pc = 0x3618#16 → s.b.toNat = n + 1 → Ends (Tells s (n + 1)) s := by
+theorem fits_tells : ∀ (n : Nat) (s : Cpu), s.pc = 0x370D#16 → s.b.toNat = n + 1 → Ends (Tells s (n + 1)) s := by
   intro n
   induction n with
   | zero =>

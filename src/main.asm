@@ -95,12 +95,24 @@ main:
   ld bc, $FF0
   ld d, 0
   call fill
+  call screen
+  ld a, [FIRST]
+  ld [CHOICE], a
+  jp menu
+
+; Loads the letters and the colours, and empties both maps.
+screen:
+  ldh a, [$40]
+  rla
+  jr nc, .off
 .dark:
   ldh a, [$44]
   cp 144
   jr nz, .dark
   xor a
   ldh [$40], a
+.off:
+  xor a
   ldh [$4F], a
   ld hl, $8000
   ld de, FONT
@@ -134,8 +146,7 @@ main:
   call fill
   ld a, $91
   ldh [$40], a
-  ld a, [FIRST]
-  ld [CHOICE], a
+  ret
 
 ; ---- pick a transaction ----
 menu:

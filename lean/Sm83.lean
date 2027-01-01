@@ -36,6 +36,7 @@ inductive Instr
   | ld (to from_ : Reg)
   | ldN (to : Reg) (n : Byte)
   | ldHlInc
+  | ldAtHlInc
   | ldhA (n : Byte)
   | addHlBc
   | cp (r : Reg)
@@ -94,6 +95,7 @@ def encode : Instr → List Byte
   | .ld t f => [0x40 + 8 * regNo t + regNo f]
   | .ldN t n => [0x06 + 8 * regNo t, n]
   | .ldHlInc => [0x2A]
+  | .ldAtHlInc => [0x22]
   | .ldhA n => [0xF0, n]
   | .ldhTo n => [0xE0, n]
   | .addHlBc => [0x09]
@@ -155,6 +157,7 @@ def decode (x y w : Byte) : Option Instr :=
   else if x == 0x0F then some .rrca
   else if x == 0x18 then some (.jr y)
   else if x == 0x2A then some .ldHlInc
+  else if x == 0x22 then some .ldAtHlInc
   else if x == 0x08 then some (.ldSpAt (w ++ y))
   else if x == 0x12 then some .ldAtDe
   else if x == 0x1A then some .ldADe
@@ -267,6 +270,7 @@ def exec (s : Cpu) : Instr → Cpu
   | .ld t f => s.set t (s.get f)
   | .ldN t n => s.set t n
   | .ldHlInc => { s with a := s.read s.hl, h := (s.hl + 1).extractLsb' 8 8, l := (s.hl + 1).extractLsb' 0 8 }
+  | .ldAtHlInc => { s with ram := write s.ram s.hl s.a, h := (s.hl + 1).extractLsb' 8 8, l := (s.hl + 1).extractLsb' 0 8 }
   | .ldhA n => { s with a := s.read (0xFF#8 ++ n) }
   | .addHlBc =>
     let r := s.hl + s.bc

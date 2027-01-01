@@ -1184,8 +1184,8 @@ plus:
 
 ; the signature --------------------------------------------------------------
 
-; Signs the MLEN bytes at MSG with SEED. PUBKEY must be its public key.
-sign:
+; SECRET = the clamped scalar and the prefix that come from SEED
+expand:
   call shastart
   ld hl, SEED
   ld bc, 32
@@ -1201,6 +1201,11 @@ sign:
   and $3f
   or $40
   ld [hl], a
+  ret
+
+; Signs the MLEN bytes at MSG with SEED. PUBKEY must be its public key.
+sign:
+  call expand
   ; r = the hash of the prefix and the message
   call shastart
   ld hl, SECRET + 32
@@ -1287,7 +1292,7 @@ progress:
   ld [hl], 95
   ret
 
-signnow:
+signscreen:
   call plain
   ld hl, TSIGNING
   call puts
@@ -1296,7 +1301,7 @@ signnow:
   call frame
   xor a
   ld [TICKS], a
-  call sign
+  ret
 signed:
   call plain
   ld hl, TSIGNED
