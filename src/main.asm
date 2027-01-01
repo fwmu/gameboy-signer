@@ -204,6 +204,9 @@ menu:
   ld a, [hl+]
   ld h, [hl]
   ld l, a
+  ld a, h
+  or a
+  jp z, cable               ; the last line has no transaction of its own
   ; length, then the message
   ld a, [hl+]
   ld c, a
@@ -679,6 +682,8 @@ wait:
 ; 1 right, 2 left, 4 up, 8 down, $10 A, $20 B, $40 select, $80 start
 press:
   call wait
+; The same without waiting for the next picture
+now:
   ld a, $20
   ldh [$00], a
   ldh a, [$00]

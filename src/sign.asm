@@ -1314,11 +1314,7 @@ signed:
   ld hl, TBARS
   ld de, TBACK
   call frame
-.wait:
-  call press
-  and $F0
-  jr z, .wait
-  jp menu
+  jp give                   ; over the link cable too, until a button is pressed
 
 ; Prints SIG in base58, as explorers do.
 sig58:

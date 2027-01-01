@@ -55,8 +55,8 @@ def source(own):
     out.append("KNOWNAME: dw " + ", ".join(f"KN{i}" for i in range(len(KNOWN))))
     out += [f'KN{i}: db "{n}", 0' for i, (_, n) in enumerate(KNOWN)]
     all_ = demos(own or PUBLIC)
-    out.append(f"NDEMOS = {len(all_) + 1}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))) + ", OWN, OWN + 18")
-    late = [(root / "src" / "multisig.asm").read_text()]   # there is no room for these before the reader
+    out.append(f"NDEMOS = {len(all_) + 2}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))) + ", OWN, OWN + 18, DNC, 0")
+    late = [(root / "src" / f).read_text() for f in ["multisig.asm", "cable.asm"]] + ['DNC: db "From the link cable", 0']   # there is no room for these before the reader
     for i, (name, m) in enumerate(all_):
         (out if i < 4 else late).append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
     out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(own or PUBLIC))

@@ -16,6 +16,7 @@ jobs:
           - test/test_sign.py 60 $RANDOM
           - test/test_words.py $RANDOM
           - test/web.py
+          - test/test_cable.mjs
           - test/test_pyboy.py   # an emulator that isn't ours
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +27,8 @@ jobs:
         run: pip install pyboy pillow
       - run: |
           set -- ${{ matrix.test }}; echo "$@"
-          python "$@" > /tmp/out 2>&1 || { echo "::error::$* $(tail -c 3500 /tmp/out | tr '\n' ' ')"; exit 1; }
+          case $1 in *.mjs) run=node;; *) run=python;; esac
+          $run "$@" > /tmp/out 2>&1 || { echo "::error::$* $(tail -c 3500 /tmp/out | tr '\n' ' ')"; exit 1; }
           tail -3 /tmp/out
       - if: always() && contains(matrix.test, 'pyboy')
         uses: actions/upload-artifact@v4

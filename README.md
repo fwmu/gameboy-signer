@@ -22,11 +22,15 @@ It started with [toly asking for one](https://x.com/toly/status/2138350766436094
   For anything else, it won't sign until you have been at the end of every page. It never signs what doesn't ask for its key.
 - **Signing.** Ed25519 with SHA-512, in about 25 seconds, on a CPU that has no instruction to multiply.
 
+- **The link cable, in emulators.** "From the link cable" takes a transaction in, and after you sign it, the signature goes out. A transaction
+  that arrives damaged is refused. What comes in is read and shown like any other, and the cable can't sign or change anything.
+  `src/cable.asm` has the format, and `web/cable.js` is the other side.
+
 ## What doesn't yet
 
 - **It hasn't run on a real console**, only in emulators: a small one in `tools/gb.c`, and [PyBoy](https://github.com/Baekalfen/PyBoy).
-- **Nothing goes in or out on a real console yet.** The web page puts a transaction into the ROM and reads the signature from the emulator's
-  memory. On a console that needs the link cable, which comes next.
+- **The cable hasn't been tried with a real one.** The other side has to give the clock, which a microcontroller can do. There is no program
+  for one here yet.
 - **The key in this repository's ROM is a public test key** from RFC 8032. Never send anything to it. The web page makes its own key, in your
   browser, and puts it in the ROM that you download from there.
 - **Nobody has audited it.** Only use it with what you can afford to lose.
@@ -89,6 +93,7 @@ python3 test/test_sign.py         # all 64 bytes the same as the reference in te
 python3 test/test_words.py        # types 12 words, signs, and looks through all memory for what is left
 python3 test/test_parts.py        # SHA-512 and the reduction modulo L
 python3 test/test_multisig.py     # votes in Squads, and proposals with every fixed byte spoiled
+node test/test_cable.mjs           # transactions in and signatures out over the link cable, damaged ones too
 python3 test/test_text.py         # addresses, amounts, and that each page shows all of its instruction
 ```
 
