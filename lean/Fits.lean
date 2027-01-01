@@ -197,33 +197,37 @@ theorem like_iff (m : Word → Byte) : ∀ (n : Nat) (t p : Word), Like m n t p 
       exact this
 
 /-- The form in the ROM is `sendForm`. -/
-theorem form_there : ∀ i : Fin 221, (0x362A#16 + BitVec.ofNat 16 (2 * i.1)).ult 0x8000#16 = true ∧ (0x362A#16 + BitVec.ofNat 16 (2 * i.1 + 1)).ult 0x8000#16 = true
-    ∧ romAt (0x362A#16 + BitVec.ofNat 16 (2 * i.1)) = (match Reader.sendForm[i.1]! with | none => 1 | some _ => 0)
-    ∧ (Reader.sendForm[i.1]!).all (fun v => romAt (0x362A#16 + BitVec.ofNat 16 (2 * i.1 + 1)) == v) = true := by native_decide
+theorem form_there : ∀ i : Fin 221, (sendformAt + BitVec.ofNat 16 (2 * i.1)).ult 0x8000#16 = true ∧ (sendformAt + BitVec.ofNat 16 (2 * i.1 + 1)).ult 0x8000#16 = true
+    ∧ romAt (sendformAt + BitVec.ofNat 16 (2 * i.1)) = (match Reader.sendForm[i.1]! with | none => 1 | some _ => 0)
+    ∧ (Reader.sendForm[i.1]!).all (fun v => romAt (sendformAt + BitVec.ofNat 16 (2 * i.1 + 1)) == v) = true := by native_decide
 
 theorem form_long : Reader.sendForm.length = 221 := by decide +kernel
+
+/-- What `fits` compares with the form in the ROM is what `Reader.sendForm` says. -/
+theorem like_form (m : Word → Byte) (p : Word) : Like m 221 sendformAt p = true ↔
+    ∀ i < 221, ∀ v, Reader.sendForm[i]! = some v → look m (p + BitVec.ofNat 16 i) = v := by
+  rw [like_iff]
+  refine forall_congr' fun i => forall_congr' fun hi => ?_
+  obtain ⟨u0, u1, k, w⟩ := form_there ⟨i, hi⟩
+  have l0 : look m (sendformAt + BitVec.ofNat 16 (2 * i)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i)) := if_pos u0
+  have l1 : look m (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) := if_pos u1
+  rw [l0, l1, k]
+  generalize Reader.sendForm[i]! = f at w ⊢
+  cases f with
+  | none => simp
+  | some v =>
+    have e : romAt (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = v := eq_of_beq w
+    simp only [ne_eq, not_true_eq_false, false_or, Option.some.injEq, forall_eq', e]
+    exact eq_comm
 
 /-- **The signer's question and its answer.** Called with the form and 221, `fits` comes back with z exactly when every byte at hl that the form
 fixes is the byte that it says. `Reader.sendForm` is the form, and it is short enough to read. -/
 theorem fits_is_a_payment {s : Cpu} (p : s.pc = fitsAt) (hb : s.b = 221) (hd : s.de = sendformAt) :
     Ends (fun t => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.ram = s.ram
       ∧ (t.fz = true ↔ ∀ i < 221, ∀ v, Reader.sendForm[i]! = some v → look s.ram (s.hl + BitVec.ofNat 16 i) = v)) s := by
-  refine (fits_tells 220 s p (by rw [hb]; rfl)).then fun t ⟨tpc, tsp, tr, tz⟩ => Ends.now ⟨tpc, tsp, tr, ?_⟩
-  rw [tz, like_iff, hd]
-  refine forall_congr' fun i => forall_congr' fun hi => ?_
-  obtain ⟨u0, u1, k, w⟩ := form_there ⟨i, hi⟩
-  simp only at u0 u1 k w
-  have l0 : look s.ram (sendformAt + BitVec.ofNat 16 (2 * i)) = romAt (0x362A#16 + BitVec.ofNat 16 (2 * i)) := by
-    simp only [look, u0, if_true]
-  have l1 : look s.ram (sendformAt + BitVec.ofNat 16 (2 * i + 1)) = romAt (0x362A#16 + BitVec.ofNat 16 (2 * i + 1)) := by
-    simp only [look, u1, if_true]
-  rw [l0, l1, k]
-  cases q : Reader.sendForm[i]! with
-  | none => simp
-  | some v =>
-    rw [q] at w
-    have e := eq_of_beq w
-    simp only [ne_eq, not_true_eq_false, false_or, Option.some.injEq, forall_eq', e]
-    exact eq_comm
+  have long : s.b.toNat = 220 + 1 := by rw [hb]; rfl
+  refine (fits_tells 220 s p long).then fun t ⟨tpc, tsp, tr, tz⟩ => Ends.now ⟨tpc, tsp, tr, ?_⟩
+  rw [tz, hd]
+  exact like_form s.ram s.hl
 
 #print axioms fits_is_a_payment
