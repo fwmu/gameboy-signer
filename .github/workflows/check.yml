@@ -42,7 +42,8 @@ jobs:
           if [ "$ok" != 0 ] || grep -q sorry /tmp/log; then
             awk '/error:|sorry/{n=9} /⊢/{n=7} n-->0' /tmp/log | head -c 6000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1
           fi
-          echo "::notice::$(grep -A1 "axioms" /tmp/log | tr '\n' ' ' | head -c 3000)"
+          grep -q "'fits_is_a_payment' depends on axioms" /tmp/log || { echo "::error::Lean didn't look at Fits.lean"; exit 1; }
+          echo "::notice::$(grep -oE "'[a-z_0-9]+' depends on axioms" /tmp/log | tr '\n' ' ')"
       - name: The bytes in the ROM are the ones that Lean writes
         run: |
           cd lean && lake exe emit asm > ../src/reader.asm && lake exe emit bytes > /tmp/bytes && mv /tmp/bytes Bytes.lean && cd ..
