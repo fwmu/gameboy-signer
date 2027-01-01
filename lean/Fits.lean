@@ -6,6 +6,8 @@ The signer puts "SEND" and the amount on the screen only if it says yes. -/
 
 open Cpu
 
+def Cpu.de (s : Cpu) : Word := s.d ++ s.e
+
 /-- What an address holds, when the memory is m. -/
 def look (m : Word → Byte) (p : Word) : Byte := if p.ult 0x8000#16 then romAt p else m p
 
@@ -18,7 +20,7 @@ theorem fetchedF : fetch 0x3618#16 = some .ldADe ∧ fetch 0x3619#16 = some (.in
     ∧ fetch 0x361B#16 = some (.jrIf .nz 7#8) ∧ fetch 0x361D#16 = some .ldADe ∧ fetch 0x361E#16 = some (.ld .c .a)
     ∧ fetch 0x361F#16 = some .ldHlInc ∧ fetch 0x3620#16 = some (.cp .c) ∧ fetch 0x3621#16 = some (.retIf .nz)
     ∧ fetch 0x3622#16 = some (.jr 1#8) ∧ fetch 0x3624#16 = some .ldHlInc ∧ fetch 0x3625#16 = some (.incP .de)
-    ∧ fetch 0x3626#16 = some (.dec .b) ∧ fetch 0x3627#16 = some (.jrIf .nz 0xEF#8) ∧ fetch 0x3629#16 = some .ret := by decide
+    ∧ fetch 0x3626#16 = some (.dec .b) ∧ fetch 0x3627#16 = some (.jrIf .nz 0xEF#8) ∧ fetch 0x3629#16 = some .ret := by decide +kernel
 
 attribute [local irreducible] fetch
 
@@ -33,8 +35,8 @@ macro "fi" i:term : tactic => `(tactic|
 /-- One byte: either it's wrong and we are back at the caller with nz, or we are one byte further. -/
 def Turn (s t : Cpu) : Prop :=
   t.ram = s.ram ∧
-  if look s.ram (s.d ++ s.e) != 0 || look s.ram (s.d ++ s.e + 1) == look s.ram s.hl then
-    t.pc = 0x3627#16 ∧ t.sp = s.sp ∧ t.b = s.b - 1 ∧ t.fz = (s.b - 1 == 0) ∧ t.d ++ t.e = s.d ++ s.e + 2 ∧ t.hl = s.hl + 1
+  if look s.ram s.de != 0 || look s.ram (s.de + 1) == look s.ram s.hl then
+    t.pc = 0x3627#16 ∧ t.sp = s.sp ∧ t.b = s.b - 1 ∧ t.fz = (s.b - 1 == 0) ∧ t.de = s.de + 2 ∧ t.hl = s.hl + 1
   else t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.fz = false
 
 theorem two (w : Word) : w + 1 + 1 = w + 2 := by rw [BitVec.add_assoc]; rfl
@@ -67,7 +69,7 @@ theorem turn {s : Cpu} (p : s.pc = 0x3618#16) : Ends (Turn s) s := by
     fi (.incP .de)
     fi (.dec .b)
     refine Ends.now ⟨rfl, ?_⟩
-    simp only [yes, Bool.true_or, if_true, Cpu.hl, high_low, split_join, two]
+    simp only [yes, Bool.true_or, if_true, Cpu.hl, Cpu.de, high_low, split_join, two]
     exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
   have no : (look ram (d ++ e) != 0) = false := by simp only [bne, k, Bool.not_true]
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
@@ -79,23 +81,23 @@ theorem turn {s : Cpu} (p : s.pc = 0x3618#16) : Ends (Turn s) s := by
   fi (.cp .c)
   fi (.retIf .nz)
   simp only [equal_minus]
-  cases q : (look ram (d ++ e + 1) == look ram (h ++ l))
+  cases q : (look ram ((d ++ e : Word) + 1) == look ram (h ++ l))
   case false =>
     simp only [Bool.not_false, if_true]
     refine Ends.now ⟨rfl, ?_⟩
-    simp only [no, q, Cpu.hl, Bool.or_self, Bool.false_eq_true, if_false]
+    simp only [no, q, Cpu.hl, Cpu.de, Bool.or_self, Bool.false_eq_true, if_false]
     exact ⟨rfl, trivial, trivial⟩
   simp only [Bool.not_true, Bool.false_eq_true, if_false]
   fi (.jr 1#8)
   fi (.incP .de)
   fi (.dec .b)
   refine Ends.now ⟨rfl, ?_⟩
-  simp only [no, q, Cpu.hl, Bool.false_or, if_true, high_low, split_join, two]
+  simp only [no, q, Cpu.hl, Cpu.de, Bool.false_or, if_true, high_low, split_join, two]
   exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
 
 /-- Back at the caller, with z if all n bytes are as they should be. Nothing in memory was changed. -/
 def Tells (s : Cpu) (n : Nat) (t : Cpu) : Prop :=
-  t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.ram = s.ram ∧ t.fz = Like s.ram n (s.d ++ s.e) s.hl
+  t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.ram = s.ram ∧ t.fz = Like s.ram n s.de s.hl
 
 theorem top_same {s t : Cpu} (sp : t.sp = s.sp) (ram : t.ram = s.ram) : t.top = s.top := by
   simp only [Cpu.top, Cpu.read, sp, ram]
@@ -154,9 +156,10 @@ theorem fits_tells : ∀ (n : Nat) (s : Cpu), s.pc = 0x3618#16 → s.b.toNat = n
       · obtain ⟨upc, usp, ur, uz⟩ := r
         refine ⟨upc.trans (top_same tsp tr), ?_, ur.trans tr, ?_⟩
         · rw [usp]; exact congrArg (· + 2) tsp
-        · rw [uz, Like, q, Bool.true_and]
-          show Like t.ram (n + 1) (t.d ++ t.e) t.hl = _
+        · rw [uz]
+          show Like t.ram (n + 1) t.de t.hl = Like s.ram (n + 1 + 1) s.de s.hl
           rw [tr, td, th]
+          conv => rhs; rw [Like, q, Bool.true_and]
 
 theorem far (p : Word) (k i : Nat) : p + BitVec.ofNat 16 k + BitVec.ofNat 16 i = p + BitVec.ofNat 16 (k + i) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
@@ -198,11 +201,11 @@ theorem form_there : ∀ i : Fin 221, (0x362A#16 + BitVec.ofNat 16 (2 * i.1)).ul
     ∧ romAt (0x362A#16 + BitVec.ofNat 16 (2 * i.1)) = (match Reader.sendForm[i.1]! with | none => 1 | some _ => 0)
     ∧ (Reader.sendForm[i.1]!).all (fun v => romAt (0x362A#16 + BitVec.ofNat 16 (2 * i.1 + 1)) == v) = true := by native_decide
 
-theorem form_long : Reader.sendForm.length = 221 := by decide
+theorem form_long : Reader.sendForm.length = 221 := by decide +kernel
 
 /-- **The signer's question and its answer.** Called with the form and 221, `fits` comes back with z exactly when every byte at hl that the form
 fixes is the byte that it says. `Reader.sendForm` is the form, and it is short enough to read. -/
-theorem fits_is_a_payment {s : Cpu} (p : s.pc = fitsAt) (hb : s.b = 221) (hd : s.d ++ s.e = sendformAt) :
+theorem fits_is_a_payment {s : Cpu} (p : s.pc = fitsAt) (hb : s.b = 221) (hd : s.de = sendformAt) :
     Ends (fun t => t.pc = s.top ∧ t.sp = s.sp + 2 ∧ t.ram = s.ram
       ∧ (t.fz = true ↔ ∀ i < 221, ∀ v, Reader.sendForm[i]! = some v → look s.ram (s.hl + BitVec.ofNat 16 i) = v)) s := by
   refine (fits_tells 220 s p (by rw [hb]; rfl)).then fun t ⟨tpc, tsp, tr, tz⟩ => Ends.now ⟨tpc, tsp, tr, ?_⟩
