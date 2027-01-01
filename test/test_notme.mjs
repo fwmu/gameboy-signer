@@ -1,14 +1,14 @@
 // A transaction that wants other people's signatures can be read, but there must be no way to sign it.
 import { readFileSync } from 'node:fs'
 import { gameboy } from '../web/gb.js'
-const rom = new Uint8Array(readFileSync('build/signer.gb')), key = Buffer.from('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a', 'hex')
+const at = JSON.parse(readFileSync('build/signer.json')), rom = new Uint8Array(readFileSync('build/signer.gb')), key = Buffer.from('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a', 'hex')
 function screens(m, keys) {
-  const r = rom.slice(); r.set([m.length & 255, m.length >> 8], 0x6812); r.set(m, 0x6814)
+  const r = rom.slice(); r.set([m.length & 255, m.length >> 8], at.own + 18); r.set(m, at.own + 20)
   const gb = gameboy(r); let seen = ''
   const look = () => { seen += [...gb.read(0xc200, 360)].map(c => String.fromCharCode(c + 32)).join('') + '\n' }
   const press = k => { for (let i = 0; i < 4; i++) gb.frame(k); for (let i = 0; i < 14; i++) gb.frame(0); look() }
   for (let i = 0; i < 40; i++) gb.frame(0)
-  for (let i = 0; i < 6; i++) press(8)   // "Your own" is the seventh in the menu
+  for (let i = 0; i < at.line; i++) press(8)
   seen = ''
   for (const k of keys) press(k)
   for (let i = 0; i < 2000; i++) gb.frame(0)

@@ -90,5 +90,6 @@ if __name__ == "__main__":
     (root / "build/signer.gb").write_bytes(rom)
     # Where the web page finds things in the file and in memory
     places = {k.lower(): names[k] for k in ("SEED", "PUBKEY", "OWN", "FIRST", "SIG", "MLEN", "MSG", "SHADOW")}
+    places["line"] = len(demos())   # of your own transaction, in the menu
     (root / "build/signer.json").write_text(json.dumps(places) + "\n")
     print(f"build/signer.gb: {used:,} of {len(rom):,} bytes used")
