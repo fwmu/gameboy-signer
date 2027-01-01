@@ -5,6 +5,8 @@ import Sm83
 inductive Line
   | label (name : String)
   | i (x : Instr)
+  /-- Plain bytes, for a table. -/
+  | db (b : List Byte)
   | jr (k : Option Cond) (to : String)
   | jp (k : Option Cond) (to : String)
   | call (to : String)
@@ -12,6 +14,7 @@ inductive Line
 def Line.length : Line → Nat
   | .label _ => 0
   | .i x => (encode x).length
+  | .db b => b.length
   | .jr .. => 2
   | .jp .. | .call _ => 3
 
@@ -26,33 +29,33 @@ def find (names : List (String × Nat)) (n : String) : Except String Nat :=
   | some p => .ok p
   | none => .error s!"there is no label {n}"
 
-/-- The instruction that a line at p stands for. A label that isn't there, or is too far away for `jr`, is an error. -/
-def Line.instr (names : List (String × Nat)) (p : Nat) : Line → Except String (List Instr)
+/-- The bytes that a line at p stands for. A label that isn't there, or is too far away for `jr`, is an error. -/
+def Line.bytes (names : List (String × Nat)) (p : Nat) : Line → Except String (List Byte)
   | .label _ => .ok []
-  | .i x => .ok [x]
+  | .i x => .ok (encode x)
+  | .db b => .ok b
   | .call n => do
     let t ← find names n
-    return [.call (BitVec.ofNat 16 t)]
+    return encode (.call (BitVec.ofNat 16 t))
   | .jp k n => do
     let t ← find names n
     match k with
-    | none => return [.jp (BitVec.ofNat 16 t)]
-    | some k => return [.jpIf k (BitVec.ofNat 16 t)]
+    | none => return encode (.jp (BitVec.ofNat 16 t))
+    | some k => return encode (.jpIf k (BitVec.ofNat 16 t))
   | .jr k n => do
     let t ← find names n
     let d : Int := (t : Int) - ((p + 2 : Nat) : Int)
     if d < -128 ∨ 127 < d then throw s!"{n} is too far away for jr"
     match k with
-    | none => return [.jr (BitVec.ofInt 8 d)]
-    | some k => return [.jrIf k (BitVec.ofInt 8 d)]
+    | none => return encode (.jr (BitVec.ofInt 8 d))
+    | some k => return encode (.jrIf k (BitVec.ofInt 8 d))
 
-def link (names : List (String × Nat)) : Nat → List Line → Except String (List Instr)
+def link (names : List (String × Nat)) : Nat → List Line → Except String (List Byte)
   | _, [] => .ok []
   | p, l :: rest => do
-    let here ← l.instr names p
+    let here ← l.bytes names p
     let more ← link names (p + l.length) rest
     return here ++ more
 
-def assemble (p : Nat) (program : List Line) : Except String (List Byte) := do
-  let is ← link (labels p program) p program
-  return is.flatMap encode
+def assemble (p : Nat) (program : List Line) : Except String (List Byte) := 
+  link (labels p program) p program

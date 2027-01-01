@@ -363,7 +363,46 @@ def parse : List Line := [
     .i (.ldN .b 8),
     .jp none "fail"]
 
+/-- z if the b bytes at hl look like the form at de, which has two bytes for each: 0 and the byte that has to be there, or 1 for any. -/
+def fits : List Line := [
+  .label "fits",
+    .i .ldADe,
+    .i (.incP .de),
+    .i (.or_ .a),
+    .jr (some .nz) "fits.any",
+    .i .ldADe,
+    .i (.ld .c .a),
+    .i .ldHlInc,
+    .i (.cp .c),
+    .i (.retIf .nz),
+    .jr none "fits.next",
+  .label "fits.any",
+    .i .ldHlInc,
+  .label "fits.next",
+    .i (.incP .de),
+    .i (.dec .b),
+    .jr (some .nz) "fits",
+    .i .ret]
+
+def any (n : Nat) : List (Option Byte) := List.replicate n none
+def these (b : List Byte) : List (Option Byte) := b.map some
+
+/-- **What Squads keeps on chain for a proposal that sends SOL once and does nothing else**: 221 bytes. `any` is what may differ. -/
+def sendForm : List (Option Byte) :=
+  these [168, 250, 162, 100, 81, 14, 162, 207]          -- it says what a proposal does
+  ++ any 32 ++ any 32 ++ any 8                          -- the multisig, who made it, its number
+  ++ any 1 ++ any 1 ++ any 1 ++ these [0, 0, 0, 0]      -- where it is, which vault pays, no extra signers
+  ++ these [1, 1, 1] ++ these [3, 0, 0, 0]              -- one signer, and three accounts:
+  ++ any 32 ++ any 32 ++ these (List.replicate 32 0)    -- from, to, and the System program
+  ++ these [1, 0, 0, 0] ++ these [2]                    -- one step, by the System program,
+  ++ these [2, 0, 0, 0, 0, 1]                           -- with from and to,
+  ++ these [12, 0, 0, 0, 2, 0, 0, 0] ++ any 8           -- and it is a transfer of so much
+  ++ these [0, 0, 0, 0]                                 -- nothing from a table on chain
+
+def formBytes : List Byte := sendForm.flatMap fun x => match x with | none => [1, 0] | some v => [0, v]
+def form : List Line := [.label "sendform", .db formBytes]
+
 def program : List Line :=
-  fail ++ getb ++ skip ++ compact ++ times32 ++ count ++ parse
+  fail ++ getb ++ skip ++ compact ++ times32 ++ count ++ parse ++ fits ++ form
 
 end Reader
