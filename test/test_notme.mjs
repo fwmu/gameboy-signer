@@ -8,7 +8,7 @@ function screens(m, keys) {
   const look = () => { seen += [...gb.read(0xc200, 360)].map(c => String.fromCharCode(c + 32)).join('') + '\n' }
   const press = k => { for (let i = 0; i < 4; i++) gb.frame(k); for (let i = 0; i < 14; i++) gb.frame(0); look() }
   for (let i = 0; i < 40; i++) gb.frame(0)
-  for (let i = 0; i < 4; i++) press(8)
+  for (let i = 0; i < 6; i++) press(8)   // "Your own" is the seventh in the menu
   seen = ''
   for (const k of keys) press(k)
   for (let i = 0; i < 2000; i++) gb.frame(0)
