@@ -23,6 +23,7 @@ KNOWN = [
     (key("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"), "Token-2022"), (key("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"), "Token accounts"),
     (key("ComputeBudget111111111111111111111111111111"), "Compute budget"), (key("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"), "Memo"),
     (key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), "USDC"),
+    (key("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf"), "Squads multisig"), (key("A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv"), "Seen check"),
 ]
 
 

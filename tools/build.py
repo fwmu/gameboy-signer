@@ -17,8 +17,20 @@ u64 = lambda n: n.to_bytes(8, "little")
 TOKEN, ATA, BUDGET, MEMO, USDC = KNOWN[1][0], KNOWN[3][0], KNOWN[4][0], KNOWN[5][0], KNOWN[6][0]
 
 
+u32 = lambda n: n.to_bytes(4, "little")
+SQUADS, SEEN = KNOWN[7][0], KNOWN[8][0]
+APPROVE = hashlib.sha256(b"global:proposal_approve").digest()[:8] + b"\0"
+
+
+def proposal(squad, number, source, to, lamports):
+    """What Squads keeps on chain for a proposal that sends SOL."""
+    return (hashlib.sha256(b"account:VaultTransaction").digest()[:8] + squad + fake("maker") + u64(number) + bytes([255, 0, 254]) + u32(0) + bytes([1, 1, 1]) + u32(3)
+            + source + to + SYSTEM + u32(1) + bytes([2]) + u32(2) + bytes([0, 1]) + u32(12) + u32(2) + u64(lamports) + u32(0))
+
+
 def demos():
     me, friend, mine, theirs, thief, dex, pool = PUBLIC, *map(fake, ["friend", "my usdc", "their usdc", "thief", "dex", "pool"])
+    voters = [me, *map(fake, ["proposal", "squad", "content"]), SQUADS, SEEN]
     return [
         ("Send 1.5 SOL", message([1, 0, 1], [me, friend, SYSTEM], fake("a"), [(2, [0, 1], (2).to_bytes(4, "little") + u64(1_500_000_000))])),
         ("Pay 25 USDC", message([1, 0, 4], [me, mine, theirs, USDC, TOKEN, BUDGET, MEMO], fake("b"), [
@@ -28,6 +40,8 @@ def demos():
             (4, [], b"Claim 5000 USDC now"), (3, [1, 0], b"\x06\x02\x01" + thief), (5, [0, 2], (2).to_bytes(4, "little") + u64(2_000_000))])),
         ("Swap on some DEX", message([1, 0, 2], [me, mine, pool, dex, TOKEN], fake("d"), [
             (3, [0, 1, 2, 5, 6, 7, 4], bytes.fromhex("e517cb977ae3ad2a") + u64(1_000_000) + u64(0))], [(fake("table"), [4, 9], [1])])),
+        ("Multisig vote", message([1, 0, 4], voters, fake("e"), [(5, [1, 3], proposal(voters[2], 42, fake("vault"), friend, 5_000_000_000)), (4, [2, 0, 1], APPROVE)])),
+        ("Blind vote", message([1, 0, 4], voters, fake("f"), [(4, [2, 0, 1], APPROVE)])),
     ]
 
 
@@ -39,13 +53,15 @@ def source():
     out += [f'KN{i}: db "{n}", 0' for i, (_, n) in enumerate(KNOWN)]
     all_ = demos()
     out.append(f"NDEMOS = {len(all_) + 1}\nDEMOS: dw " + ", ".join(f"DN{i}, DM{i}" for i in range(len(all_))) + ", OWN, OWN + 18")
+    late = [(root / "src" / "multisig.asm").read_text()]   # there is no room for these before the reader
     for i, (name, m) in enumerate(all_):
-        out.append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
+        (out if i < 4 else late).append(f'DN{i}: db "{name}", 0\nDM{i}: dw {len(m)}\n' + row(m))
     out.append("FONT:\n" + row(tiles()) + "\nPUBKEY:\n" + row(PUBLIC) + "\nSEED:\n" + row(SEED))
     # A slot for a transaction of your own: 18 bytes for its name, then its length and the message. The web page fills it in,
     # and FIRST is the line of the menu to start on.
     out.append(tables.source() + '\norg $67FF\nFIRST: db 0\nOWN: db "Your own (empty)", 0, 0\ndw 0\nds 1167')
     out.append((root / "src" / "reader.asm").read_text())   # what Lean wrote: see lean/Reader.lean
+    out += late
     return "\n".join(out)
 
 

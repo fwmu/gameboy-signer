@@ -289,6 +289,10 @@ instruction:
   jp z, budget
   cp 6
   jp z, memo
+  cp 8
+  jp z, squads
+  cp 9
+  jp z, check
 unknown:
   ld hl, TUNKNOWN
   call puts
